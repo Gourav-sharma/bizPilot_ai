@@ -58,7 +58,7 @@ function extractScopes(claims: TokenClaims): string[] {
 async function verifyAccessToken(token: string): Promise<AuthInfo> {
   const issuer = process.env.AUTH_ISSUER_URL;
   const jwksUrl = process.env.AUTH_JWKS_URL;
-  const audience = process.env.AUTH_AUDIENCE ?? MCP_SERVER_URL.href;
+  const audience = process.env.AUTH_AUDIENCE?.trim() || MCP_SERVER_URL.href;
 
   if (!issuer || !jwksUrl) {
     throw invalidToken("The BizPilot identity provider is not configured.");
@@ -380,7 +380,7 @@ async function bootstrap(): Promise<void> {
 
   const issuer = process.env.AUTH_ISSUER_URL;
   const jwksUrl = process.env.AUTH_JWKS_URL;
-  const audience = process.env.AUTH_AUDIENCE ?? MCP_SERVER_URL.href;
+  const audience = process.env.AUTH_AUDIENCE?.trim() || MCP_SERVER_URL.href;
 
   if (!issuer || !jwksUrl || new URL(audience).href !== MCP_SERVER_URL.href) {
     app.all("/mcp", (_request, response) => {
