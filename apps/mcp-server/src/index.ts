@@ -41,6 +41,13 @@ const SUPPORTED_SCOPES = [
   "customers:write",
   "leads:read",
   "leads:write",
+  "quotations:read",
+  "quotations:write",
+  "invoices:read",
+  "invoices:write",
+  "payments:read",
+  "payments:write",
+  "reports:read",
 ];
 
 let cachedJwks: ReturnType<typeof createRemoteJWKSet> | undefined;
@@ -312,36 +319,190 @@ function buildServer({ authInfo }: { authInfo?: AuthInfo }): McpServer {
   );
 
   server.registerTool(
+    "create_quotation",
+    {
+      description: "Create a draft quotation for a customer in the selected business workspace.",
+      inputSchema: z.object({
+        customerId: z.string().uuid(),
+        items: z.array(z.object({
+          description: z.string().trim().min(1).max(240),
+          quantity: z.number().positive(),
+          unitPrice: z.number().nonnegative(),
+          taxRate: z.number().min(0).max(100).optional(),
+        })).min(1).max(100),
+        businessId: z.string().uuid().optional(),
+      }),
+      scopeChallenge: requireScopes("quotations:write"),
+    },
+    async ({ businessId, ...quotation }) =>
+      jsonResult(await apiRequest("/quotations", {
+        method: "POST",
+        body: JSON.stringify(quotation),
+      }, businessId)),
+  );
+
+  server.registerTool(
+    "list_quotations",
+    {
+      description: "List quotations in a business workspace, optionally filtered by status.",
+      inputSchema: z.object({
+        status: z.enum(["DRAFT", "ISSUED", "VOID"]).optional(),
+        page: z.number().int().min(1).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+        businessId: z.string().uuid().optional(),
+      }),
+      scopeChallenge: requireScopes("quotations:read"),
+    },
+    async ({ status, page, limit, businessId }) => {
+      const params = new URLSearchParams();
+      if (status) params.set("status", status);
+      if (page) params.set("page", String(page));
+      if (limit) params.set("limit", String(limit));
+      const query = params.size ? `?${params.toString()}` : "";
+      return jsonResult(await apiRequest(`/quotations${query}`, {}, businessId));
+    },
+  );
+
+  server.registerTool(
+    "issue_quotation",
+    {
+      description: "Issue a draft quotation. Only call this after the user explicitly asks to issue it and confirms.",
+      inputSchema: z.object({
+        id: z.string().uuid(),
+        businessId: z.string().uuid().optional(),
+        confirm: z.literal(true).describe("Must be true only after the user explicitly confirms issuing this quotation."),
+      }),
+      scopeChallenge: requireScopes("quotations:write"),
+    },
+    async ({ id, businessId }) =>
+      jsonResult(await apiRequest(`/quotations/${encodeURIComponent(id)}/issue`, {
+        method: "POST",
+      }, businessId)),
+  );
+
+  server.registerTool(
+    "create_invoice",
+    {
+      description: "Create a draft invoice for a customer. The invoice is not issued until separately confirmed.",
+      inputSchema: z.object({
+        customerId: z.string().uuid(),
+        dueDate: z.iso.date().optional(),
+        items: z.array(z.object({
+          description: z.string().trim().min(1).max(240),
+          quantity: z.number().positive(),
+          unitPrice: z.number().nonnegative(),
+          taxRate: z.number().min(0).max(100).optional(),
+        })).min(1).max(100),
+        businessId: z.string().uuid().optional(),
+      }),
+      scopeChallenge: requireScopes("invoices:write"),
+    },
+    async ({ businessId, ...invoice }) =>
+      jsonResult(await apiRequest("/invoices", {
+        method: "POST",
+        body: JSON.stringify(invoice),
+      }, businessId)),
+  );
+
+  server.registerTool(
+    "list_invoices",
+    {
+      description: "List invoices in a business workspace, optionally filtered by status.",
+      inputSchema: z.object({
+        status: z.enum(["DRAFT", "ISSUED", "VOID"]).optional(),
+        page: z.number().int().min(1).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+        businessId: z.string().uuid().optional(),
+      }),
+      scopeChallenge: requireScopes("invoices:read"),
+    },
+    async ({ status, page, limit, businessId }) => {
+      const params = new URLSearchParams();
+      if (status) params.set("status", status);
+      if (page) params.set("page", String(page));
+      if (limit) params.set("limit", String(limit));
+      const query = params.size ? `?${params.toString()}` : "";
+      return jsonResult(await apiRequest(`/invoices${query}`, {}, businessId));
+    },
+  );
+
+  server.registerTool(
+    "issue_invoice",
+    {
+      description: "Issue a draft invoice. Only call this after the user explicitly asks to issue it and confirms.",
+      inputSchema: z.object({
+        id: z.string().uuid(),
+        businessId: z.string().uuid().optional(),
+        confirm: z.literal(true).describe("Must be true only after the user explicitly confirms issuing this invoice."),
+      }),
+      scopeChallenge: requireScopes("invoices:write"),
+    },
+    async ({ id, businessId }) =>
+      jsonResult(await apiRequest(`/invoices/${encodeURIComponent(id)}/issue`, {
+        method: "POST",
+      }, businessId)),
+  );
+
+  server.registerTool(
+    "record_payment",
+    {
+      description: "Record a payment against an issued invoice. Only call after the user explicitly confirms the amount and invoice.",
+      inputSchema: z.object({
+        invoiceId: z.string().uuid(),
+        amount: z.number().positive(),
+        method: z.string().trim().max(40).optional(),
+        reference: z.string().trim().max(120).optional(),
+        idempotencyKey: z.string().trim().min(8).max(120).optional(),
+        businessId: z.string().uuid().optional(),
+        confirm: z.literal(true).describe("Must be true only after the user explicitly confirms recording this payment."),
+      }),
+      scopeChallenge: requireScopes("payments:write"),
+    },
+    async ({ businessId, confirm: _confirm, idempotencyKey, ...payment }) =>
+      jsonResult(await apiRequest("/payments", {
+        method: "POST",
+        body: JSON.stringify({ ...payment, idempotencyKey: idempotencyKey ?? randomUUID() }),
+      }, businessId)),
+  );
+
+  server.registerTool(
+    "list_payments",
+    {
+      description: "List recorded payments in a business workspace.",
+      inputSchema: z.object({
+        page: z.number().int().min(1).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+        businessId: z.string().uuid().optional(),
+      }),
+      scopeChallenge: requireScopes("payments:read"),
+    },
+    async ({ page, limit, businessId }) => {
+      const params = new URLSearchParams();
+      if (page) params.set("page", String(page));
+      if (limit) params.set("limit", String(limit));
+      const query = params.size ? `?${params.toString()}` : "";
+      return jsonResult(await apiRequest(`/payments${query}`, {}, businessId));
+    },
+  );
+
+  server.registerTool(
+    "get_outstanding_payments",
+    {
+      description: "Show issued invoices with unpaid balances for a business workspace.",
+      inputSchema: z.object({ businessId: z.string().uuid().optional() }),
+      scopeChallenge: requireScopes("payments:read"),
+    },
+    async ({ businessId }) => jsonResult(await apiRequest("/payments/outstanding", {}, businessId)),
+  );
+
+  server.registerTool(
     "get_business_summary",
     {
-      description: "Summarize customer and lead counts for a business workspace.",
+      description: "Summarize customer, lead, quotation, invoice and payment activity for a business.",
       inputSchema: z.object({ businessId: z.string().uuid().optional() }),
-      scopeChallenge: requireScopes("business:read", "customers:read", "leads:read"),
+      scopeChallenge: requireScopes("reports:read"),
     },
-    async ({ businessId }) => {
-      const [customers, leads] = await Promise.all([
-        apiRequest<{ pagination: { total: number } }>("/customers?limit=1", {}, businessId),
-        apiRequest<{ items: Array<{ status: string; expectedValue: string | number | null }>; pagination: { total: number } }>(
-          "/leads?limit=100",
-          {},
-          businessId,
-        ),
-      ]);
-
-      const leadsByStatus = leads.items.reduce<Record<string, number>>((counts, lead) => {
-        counts[lead.status] = (counts[lead.status] ?? 0) + 1;
-        return counts;
-      }, {});
-
-      return jsonResult({
-        customers: customers.pagination.total,
-        leads: leads.pagination.total,
-        leadStatusCountsForFirst100: leadsByStatus,
-        note: leads.pagination.total > 100
-          ? "Lead status counts shown here cover the first 100 most recently created leads."
-          : "Lead status counts cover all leads returned.",
-      });
-    },
+    async ({ businessId }) => jsonResult(await apiRequest("/reports/summary", {}, businessId)),
   );
 
   return server;
