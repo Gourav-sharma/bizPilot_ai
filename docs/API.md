@@ -26,7 +26,22 @@ Every protected operation also checks the token's `scope` or `scp` claim. The ac
 | PATCH | `/leads/:id` | `leads:write` | Update lead details or status |
 | DELETE | `/leads/:id` | `leads:write` | Delete a lead |
 
-Customer list query parameters: `q`, `page`, `limit`. Lead list parameters: `status`, `page`, `limit`. Page size is capped at 100.
+| POST | `/quotations` | `quotations:write` | Create a draft quotation |
+| GET | `/quotations` | `quotations:read` | List quotations |
+| GET | `/quotations/:id` | `quotations:read` | Read quotation details |
+| POST | `/quotations/:id/issue` | `quotations:write` | Issue a draft quotation |
+| POST | `/quotations/:id/void` | `quotations:write` | Void a quotation |
+| POST | `/invoices` | `invoices:write` | Create a draft invoice |
+| GET | `/invoices` | `invoices:read` | List invoices |
+| GET | `/invoices/:id` | `invoices:read` | Read invoice and payment details |
+| POST | `/invoices/:id/issue` | `invoices:write` | Issue a draft invoice |
+| POST | `/invoices/:id/void` | `invoices:write` | Void an unpaid invoice |
+| POST | `/payments` | `payments:write` | Record a payment with an idempotency key |
+| GET | `/payments` | `payments:read` | List payment ledger entries |
+| GET | `/payments/outstanding` | `payments:read` | List unpaid invoice balances |
+| GET | `/reports/summary` | `reports:read` | Read workspace summary metrics |
+
+Customer list query parameters: `q`, `page`, `limit`. Lead, quotation and invoice list parameters: `status`, `page`, `limit`. Page size is capped at 100. Financial amounts use Decimal values. Payment recording requires a positive amount and uses a transaction to protect the outstanding balance; repeated idempotency keys return the original matching payment.
 
 ## Error behavior
 
