@@ -1,5 +1,4 @@
 import "dotenv/config";
-import express from "express";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import {
   createMcpExpressApp,
@@ -350,8 +349,6 @@ async function bootstrap(): Promise<void> {
     host: "0.0.0.0",
     allowedHosts: [MCP_SERVER_URL.hostname],
   });
-  app.use(express.json({ limit: "1mb" }));
-
   const protectedResourceMetadataUrl = getOAuthProtectedResourceMetadataUrl(MCP_SERVER_URL);
   const metadataPath = new URL(protectedResourceMetadataUrl).pathname;
   app.get(metadataPath, (_request, response) => {
