@@ -39,46 +39,55 @@ export class AccessTokenGuard implements CanActivate {
       throw new UnauthorizedException("A valid bearer access token is required.");
     }
 
+    let claims: IdentityClaims;
     try {
       if (!this.jwks || this.jwksUrl !== jwksUrl) {
         this.jwks = createRemoteJWKSet(new URL(jwksUrl));
         this.jwksUrl = jwksUrl;
       }
-
-      const { payload } = await jwtVerify(token, this.jwks, { issuer, audience });
-      const claims = payload as IdentityClaims;
-      if (
-        typeof claims.sub !== "string" ||
-        typeof claims.email !== "string" ||
-        claims.email_verified !== true
-      ) {
-        throw new UnauthorizedException("The access token must contain a verified email and subject.");
-      }
-
-      const email = claims.email.trim().toLowerCase();
-      const name = typeof claims.name === "string" && claims.name.trim()
-        ? claims.name.trim()
-        : email;
-
-      const user = await this.prisma.user.upsert({
-        where: { email },
-        create: { email, name },
-        update: { name },
-      });
-
-      await this.prisma.authIdentity.upsert({
-        where: {
-          issuer_subject: { issuer, subject: claims.sub },
-        },
-        create: { issuer, subject: claims.sub, userId: user.id },
-        update: { userId: user.id },
-      });
-
-      request.authUser = { id: user.id, email: user.email, name: user.name };
-      return true;
-    } catch (error) {
-      if (error instanceof UnauthorizedException) throw error;
+      const verified = await jwtVerify(token, this.jwks, { issuer, audience });
+      claims = verified.payload as IdentityClaims;
+    } catch {
       throw new UnauthorizedException("Access token validation failed.");
     }
+
+    if (
+      typeof claims.sub !== "string" ||
+      typeof claims.email !== "string" ||
+      claims.email_verified !== true
+    ) {
+      throw new UnauthorizedException("The access token must contain a verified email and subject.");
+    }
+
+    const email = claims.email.trim().toLowerCase();
+    const name = typeof claims.name === "string" && claims.name.trim()
+      ? claims.name.trim()
+      : email;
+    const identityKey = { issuer_subject: { issuer, subject: claims.sub } };
+
+    const identity = await this.prisma.authIdentity.findUnique({
+      where: identityKey,
+      include: { user: true },
+    });
+
+    const user = identity
+      ? await this.prisma.user.update({
+          where: { id: identity.userId },
+          data: { email, name },
+        })
+      : await this.prisma.user.upsert({
+          where: { email },
+          create: { email, name },
+          update: { name },
+        });
+
+    await this.prisma.authIdentity.upsert({
+      where: identityKey,
+      create: { issuer, subject: claims.sub, userId: user.id },
+      update: { userId: user.id },
+    });
+
+    request.authUser = { id: user.id, email: user.email, name: user.name };
+    return true;
   }
 }
