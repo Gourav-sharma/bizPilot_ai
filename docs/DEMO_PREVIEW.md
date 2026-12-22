@@ -17,7 +17,7 @@ Open `http://localhost:5173/?demo=1`.
 - GitHub Pages workflow: `.github/workflows/deploy-preview.yml`
 - Vercel build settings: `vercel.json`
 - Build-time flag: `VITE_DEMO_MODE=1`
-- GitHub Pages base path: `VITE_BASE_PATH=/bizPilot_ai/`
+- GitHub Pages base path: `VITE_BASE_PATH=./`
 
 The demo is not connected to PostgreSQL, the REST API, or MCP. Adding customers, leads, documents and payments changes only the current browser session. Reloading the page restores the sample records.
 
