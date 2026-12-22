@@ -61,6 +61,32 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-label={title}><div className="modal-heading"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close">×</button></div>{children}</section></div>;
 }
 
+
+function LeadTable({
+  leads,
+  currency,
+  onStatusChange,
+  compact = false,
+}: {
+  leads: Lead[];
+  currency: string;
+  onStatusChange: (id: string, status: LeadStatus) => void;
+  compact?: boolean;
+}) {
+  return <div className="table-scroll"><table><thead><tr><th>Opportunity</th><th>Customer</th><th>Expected value</th><th>Status</th><th>Created</th></tr></thead><tbody>
+    {leads.map(lead => <tr key={lead.id}>
+      <td><strong className="lead-title">{lead.title}</strong>{lead.source && <small className="table-subtitle">{lead.source}</small>}</td>
+      <td>{lead.customer?.name ?? "—"}</td>
+      <td>{money(lead.expectedValue, currency)}</td>
+      <td>{compact
+        ? <span className={`status-chip status-${lead.status.toLowerCase()}`}>{stageText(lead.status)}</span>
+        : <select className={`status-select status-${lead.status.toLowerCase()}`} value={lead.status} onChange={event => onStatusChange(lead.id, event.target.value as LeadStatus)}>{leadStages.map(stage => <option key={stage} value={stage}>{stageText(stage)}</option>)}</select>}
+      </td>
+      <td>{dateText(lead.createdAt)}</td>
+    </tr>)}
+  </tbody></table></div>;
+}
+
 export default function DemoDashboard() {
   const [view, setView] = useState<DemoView>("overview");
   const [customers, setCustomers] = useState(sampleCustomers);
