@@ -30,6 +30,11 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum DocumentKind {
+  QUOTATION
+  INVOICE
+}
+
 model User {
   id String @id @default(uuid()) @db.Uuid
   email String @unique
@@ -49,6 +54,7 @@ model Business {
   leads Lead[]
   quotations Quotation[]
   invoices Invoice[]
+  documentCounters DocumentCounter[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -194,4 +200,14 @@ model AuthIdentity {
 
   @@unique([issuer, subject], name: "issuer_subject")
   @@index([userId])
+}
+
+
+model DocumentCounter {
+  businessId String       @db.Uuid
+  kind       DocumentKind
+  nextValue  Int          @default(1)
+  business   Business     @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@id([businessId, kind])
 }
