@@ -15,5 +15,7 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
+      - name: Generate Prisma client
+        run: pnpm --filter @bizpilot/database db:generate
       - name: Build workspaces
         run: pnpm -r --if-present build
