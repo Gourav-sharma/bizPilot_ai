@@ -388,6 +388,165 @@ export default function App() {
     }
   }
 
+
+  async function createQuotation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || !activeBusinessId) return;
+    setCreating(true);
+    setApiError("");
+    try {
+      await apiRequest<Quotation>(
+        "/quotations",
+        accessToken,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            customerId: quotationForm.customerId,
+            items: [{
+              description: quotationForm.description,
+              quantity: Number(quotationForm.quantity),
+              unitPrice: Number(quotationForm.unitPrice),
+              taxRate: Number(quotationForm.taxRate || "0"),
+            }],
+          }),
+        },
+        activeBusinessId,
+      );
+      setShowQuotationForm(false);
+      setQuotationForm({ customerId: "", description: "", quantity: "1", unitPrice: "", taxRate: "0" });
+      setRefreshCounter((value) => value + 1);
+      setToast("Draft quotation created.");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to create quotation.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function issueQuotation(quotation: Quotation) {
+    if (!accessToken || !activeBusinessId) return;
+    const confirmed = window.confirm(`Issue quotation ${quotation.number} for ${quotation.customerName}?`);
+    if (!confirmed) return;
+    setApiError("");
+    try {
+      await apiRequest<Quotation>(
+        `/quotations/${encodeURIComponent(quotation.id)}/issue`,
+        accessToken,
+        { method: "POST" },
+        activeBusinessId,
+      );
+      setRefreshCounter((value) => value + 1);
+      setToast(`Quotation ${quotation.number} issued.`);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to issue quotation.");
+    }
+  }
+
+  async function createInvoice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || !activeBusinessId) return;
+    setCreating(true);
+    setApiError("");
+    try {
+      await apiRequest<Invoice>(
+        "/invoices",
+        accessToken,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            customerId: invoiceForm.customerId,
+            dueDate: invoiceForm.dueDate || undefined,
+            items: [{
+              description: invoiceForm.description,
+              quantity: Number(invoiceForm.quantity),
+              unitPrice: Number(invoiceForm.unitPrice),
+              taxRate: Number(invoiceForm.taxRate || "0"),
+            }],
+          }),
+        },
+        activeBusinessId,
+      );
+      setShowInvoiceForm(false);
+      setInvoiceForm({ customerId: "", dueDate: "", description: "", quantity: "1", unitPrice: "", taxRate: "0" });
+      setRefreshCounter((value) => value + 1);
+      setToast("Draft invoice created.");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to create invoice.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function issueInvoice(invoice: Invoice) {
+    if (!accessToken || !activeBusinessId) return;
+    const confirmed = window.confirm(`Issue invoice ${invoice.number} for ${invoice.customerName}? This will finalize the invoice number and issue date.`);
+    if (!confirmed) return;
+    setApiError("");
+    try {
+      await apiRequest<Invoice>(
+        `/invoices/${encodeURIComponent(invoice.id)}/issue`,
+        accessToken,
+        { method: "POST" },
+        activeBusinessId,
+      );
+      setRefreshCounter((value) => value + 1);
+      setToast(`Invoice ${invoice.number} issued.`);
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to issue invoice.");
+    }
+  }
+
+  function openPaymentForm(invoice: OutstandingInvoice) {
+    setPaymentTarget(invoice);
+    setPaymentForm({
+      amount: Number(invoice.balanceDue).toFixed(2),
+      method: "UPI",
+      reference: "",
+      idempotencyKey: globalThis.crypto.randomUUID(),
+    });
+  }
+
+  async function recordPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || !activeBusinessId || !paymentTarget) return;
+    const amount = Number(paymentForm.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setApiError("Enter a valid payment amount.");
+      return;
+    }
+    const confirmed = window.confirm(
+      `Record ${currencyLabel(amount, activeBusiness?.currency ?? "INR")} against invoice ${paymentTarget.number}?`,
+    );
+    if (!confirmed) return;
+    setCreating(true);
+    setApiError("");
+    try {
+      await apiRequest<Payment>(
+        "/payments",
+        accessToken,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            invoiceId: paymentTarget.id,
+            amount,
+            method: paymentForm.method,
+            reference: paymentForm.reference || undefined,
+            idempotencyKey: paymentForm.idempotencyKey,
+          }),
+        },
+        activeBusinessId,
+      );
+      setPaymentTarget(null);
+      setPaymentForm({ amount: "", method: "UPI", reference: "", idempotencyKey: "" });
+      setRefreshCounter((value) => value + 1);
+      setToast("Payment recorded.");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to record payment.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
   if (!sessionReady) {
     return <div className="boot-screen"><div className="brand-mark">B</div><span>Loading BizPilot AI…</span></div>;
   }
