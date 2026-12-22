@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import type { User } from "oidc-client-ts";
 import { oidcConfigured, oidcUserManager } from "./auth/oidc";
 import {
@@ -63,6 +63,7 @@ export default function App() {
   const [customerTotal, setCustomerTotal] = useState(0);
   const [leadTotal, setLeadTotal] = useState(0);
 
+  const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [showCustomerForm, setShowCustomerForm] = useState(false);
   const [customerForm, setCustomerForm] = useState({ name: "", email: "", phone: "", notes: "" });
   const [showLeadForm, setShowLeadForm] = useState(false);
@@ -240,6 +241,7 @@ export default function App() {
       setBusinesses((current) => [...current, created]);
       setActiveBusinessId(created.id);
       setBusinessName("");
+      setShowWorkspaceForm(false);
       setToast("Workspace created.");
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "Unable to create workspace.");
@@ -316,22 +318,14 @@ export default function App() {
     try {
       await apiRequest<Lead>(
         `/leads/${encodeURIComponent(id)}`,
-        { method: "PATCH", body: JSON.stringify({ status }) } as unknown as string,
+        accessToken,
+        { method: "PATCH", body: JSON.stringify({ status }) },
+        activeBusinessId,
       );
-    } catch {
-      // The request is retried below using the API client signature with the token.
-      try {
-        await apiRequest<Lead>(
-          `/leads/${encodeURIComponent(id)}`,
-          accessToken,
-          { method: "PATCH", body: JSON.stringify({ status }) },
-          activeBusinessId,
-        );
-        setRefreshCounter((value) => value + 1);
-        setToast("Lead status updated.");
-      } catch (error) {
-        setApiError(error instanceof Error ? error.message : "Unable to update lead.");
-      }
+      setRefreshCounter((value) => value + 1);
+      setToast("Lead status updated.");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to update lead.");
     }
   }
 
@@ -438,7 +432,7 @@ export default function App() {
             <select className="business-select" aria-label="Active business" value={activeBusinessId} onChange={(event) => setActiveBusinessId(event.target.value)}>
               {businesses.map((business) => <option key={business.id} value={business.id}>{business.name}</option>)}
             </select>
-            <button className="new-workspace-button" onClick={() => { setBusinessName(""); setView("overview"); setShowCustomerForm(false); }}>+ <span>Workspace</span></button>
+            <button className="new-workspace-button" onClick={() => { setBusinessName(""); setShowWorkspaceForm(true); }}>+ <span>Workspace</span></button>
             <div className="user-avatar top-avatar">{initials(displayName)}</div>
           </div>
         </header>
@@ -527,6 +521,16 @@ export default function App() {
         </div>
       </main>
 
+      {showWorkspaceForm && (
+        <Modal title="Create workspace" onClose={() => setShowWorkspaceForm(false)}>
+          <form className="modal-form" onSubmit={(event) => void createWorkspace(event)}>
+            <label>Business name<input autoFocus required value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="e.g. Sharma Traders" /></label>
+            <label>Currency<select value={businessCurrency} onChange={(event) => setBusinessCurrency(event.target.value)}><option value="INR">INR · Indian Rupee</option><option value="USD">USD · US Dollar</option><option value="GBP">GBP · Pound Sterling</option><option value="AED">AED · UAE Dirham</option></select></label>
+            <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowWorkspaceForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={creating}>{creating ? "Creating…" : "Create workspace"}</button></div>
+          </form>
+        </Modal>
+      )}
+
       {showCustomerForm && (
         <Modal title="Add customer" onClose={() => setShowCustomerForm(false)}>
           <form className="modal-form" onSubmit={(event) => void createCustomer(event)}>
@@ -587,6 +591,6 @@ function LoadingState() {
   return <div className="loading-state"><div className="spinner" />Loading workspace data…</div>;
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-label={title}><div className="modal-heading"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close">×</button></div>{children}</section></div>;
 }
