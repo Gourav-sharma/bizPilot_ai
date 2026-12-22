@@ -111,14 +111,15 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!oidcUserManager) return;
+    const manager = oidcUserManager;
+    if (!manager) return;
     const onLoaded = (nextUser: User) => setUser(nextUser);
     const onUnloaded = () => setUser(null);
-    oidcUserManager.events.addUserLoaded(onLoaded);
-    oidcUserManager.events.addUserUnloaded(onUnloaded);
+    manager.events.addUserLoaded(onLoaded);
+    manager.events.addUserUnloaded(onUnloaded);
     return () => {
-      oidcUserManager.events.removeUserLoaded(onLoaded);
-      oidcUserManager.events.removeUserUnloaded(onUnloaded);
+      manager.events.removeUserLoaded(onLoaded);
+      manager.events.removeUserUnloaded(onUnloaded);
     };
   }, []);
 
