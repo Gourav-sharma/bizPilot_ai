@@ -64,3 +64,68 @@ export async function apiRequest<T>(
 
   return (body ? JSON.parse(body) : undefined) as T;
 }
+
+
+export type Quotation = {
+  id: string;
+  number: string;
+  status: "DRAFT" | "ISSUED" | "VOID";
+  subtotal: string | number;
+  taxTotal: string | number;
+  total: string | number;
+  customerName: string;
+  customerEmail: string | null;
+  createdAt: string;
+  issuedAt: string | null;
+  customer?: { id: string; name: string } | null;
+};
+
+export type Invoice = {
+  id: string;
+  number: string;
+  status: "DRAFT" | "ISSUED" | "VOID";
+  subtotal: string | number;
+  taxTotal: string | number;
+  total: string | number;
+  amountPaid: string | number;
+  customerName: string;
+  customerEmail: string | null;
+  dueDate: string | null;
+  issueDate: string | null;
+  createdAt: string;
+  customer?: { id: string; name: string } | null;
+};
+
+export type Payment = {
+  id: string;
+  amount: string | number;
+  status: string;
+  method: string | null;
+  reference: string | null;
+  receivedAt: string | null;
+  createdAt: string;
+  invoice: { id: string; number: string; total: string | number };
+};
+
+export type OutstandingInvoice = {
+  id: string;
+  number: string;
+  customer: { id: string; name: string };
+  issueDate: string | null;
+  dueDate: string | null;
+  total: string | number;
+  amountPaid: string | number;
+  balanceDue: string | number;
+};
+
+export type ReportSummary = {
+  customers: number;
+  leads: number;
+  leadStatusCounts: Record<string, number>;
+  quotations: number;
+  issuedInvoices: number;
+  invoicedAmount: string | number;
+  paymentsReceived: string | number;
+  outstandingAmount: string | number;
+  overdueInvoiceCount: number;
+};
