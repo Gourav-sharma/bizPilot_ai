@@ -3,20 +3,24 @@ import { createLeadSchema, leadStatusSchema, updateLeadSchema } from "@bizpilot/
 import { AccessTokenGuard } from "../auth/access-token.guard";
 import { BusinessContextGuard } from "../auth/business-context.guard";
 import { CurrentBusinessId } from "../auth/current-user.decorator";
+import { RequireScopes } from "../auth/require-scopes.decorator";
+import { ScopesGuard } from "../auth/scopes.guard";
 import { parseBody } from "../common/validation";
 import { LeadsService } from "./leads.service";
 
 @Controller("leads")
-@UseGuards(AccessTokenGuard, BusinessContextGuard)
+@UseGuards(AccessTokenGuard, BusinessContextGuard, ScopesGuard)
 export class LeadsController {
   constructor(private readonly leads: LeadsService) {}
 
   @Post()
+  @RequireScopes("leads:write")
   create(@CurrentBusinessId() businessId: string, @Body() body: unknown) {
     return this.leads.create(businessId, parseBody(createLeadSchema, body));
   }
 
   @Get()
+  @RequireScopes("leads:read")
   list(
     @CurrentBusinessId() businessId: string,
     @Query("status") statusText?: string,
@@ -28,11 +32,13 @@ export class LeadsController {
   }
 
   @Get(":id")
+  @RequireScopes("leads:read")
   getById(@CurrentBusinessId() businessId: string, @Param("id") id: string) {
     return this.leads.getById(businessId, id);
   }
 
   @Patch(":id")
+  @RequireScopes("leads:write")
   update(
     @CurrentBusinessId() businessId: string,
     @Param("id") id: string,
@@ -42,6 +48,7 @@ export class LeadsController {
   }
 
   @Delete(":id")
+  @RequireScopes("leads:write")
   remove(@CurrentBusinessId() businessId: string, @Param("id") id: string) {
     return this.leads.remove(businessId, id);
   }
