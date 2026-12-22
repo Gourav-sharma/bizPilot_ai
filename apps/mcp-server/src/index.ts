@@ -326,9 +326,9 @@ function buildServer({ authInfo }: { authInfo?: AuthInfo }): McpServer {
         customerId: z.string().uuid(),
         items: z.array(z.object({
           description: z.string().trim().min(1).max(240),
-          quantity: z.number().positive(),
-          unitPrice: z.number().nonnegative(),
-          taxRate: z.number().min(0).max(100).optional(),
+          quantity: z.number().positive().refine((value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-7),
+          unitPrice: z.number().nonnegative().refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7),
+          taxRate: z.number().min(0).max(100).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7).optional(),
         })).min(1).max(100),
         businessId: z.string().uuid().optional(),
       }),
@@ -449,7 +449,7 @@ function buildServer({ authInfo }: { authInfo?: AuthInfo }): McpServer {
       description: "Record a payment against an issued invoice. Only call after the user explicitly confirms the amount and invoice.",
       inputSchema: z.object({
         invoiceId: z.string().uuid(),
-        amount: z.number().positive(),
+        amount: z.number().positive().refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7),
         method: z.string().trim().max(40).optional(),
         reference: z.string().trim().max(120).optional(),
         idempotencyKey: z.string().trim().min(8).max(120).optional(),
