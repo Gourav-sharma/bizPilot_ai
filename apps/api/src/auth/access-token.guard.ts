@@ -26,7 +26,7 @@ export class AccessTokenGuard implements CanActivate {
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const issuer = process.env.AUTH_ISSUER_URL;
-    const audience = process.env.AUTH_AUDIENCE;
+    const audience = process.env.AUTH_AUDIENCE?.trim() || process.env.MCP_SERVER_URL?.trim();
     const jwksUrl = process.env.AUTH_JWKS_URL;
 
     if (!issuer || !audience || !jwksUrl) {
