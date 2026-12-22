@@ -829,7 +829,7 @@ export default function App() {
               )}
               {!pageLoading && !reportSummary && <EmptyState title="Reports unavailable" text="Refresh the page or check your report permission." />}
             </section>
-          )} )}
+          )}
         </div>
       </main>
 
