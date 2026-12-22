@@ -1,4 +1,5 @@
-import "dotenv/config";
+import { config as loadEnv } from "dotenv";
+import { resolve } from "node:path";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import {
   createMcpExpressApp,
@@ -16,6 +17,8 @@ import {
   type AuthInfo,
 } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
+
+loadEnv({ path: resolve(process.cwd(), "../../.env") });
 
 type TokenClaims = JWTPayload & {
   email?: unknown;
