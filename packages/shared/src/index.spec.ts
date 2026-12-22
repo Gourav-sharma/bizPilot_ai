@@ -4,7 +4,7 @@ import {
   createLeadSchema,
   leadStatusSchema,
   updateLeadSchema,
-} from "./index";
+} from "./index.js";
 
 describe("shared request schemas", () => {
   it("accepts a valid customer", () => {
