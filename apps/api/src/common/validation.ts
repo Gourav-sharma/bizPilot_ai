@@ -1,7 +1,10 @@
 import { BadRequestException } from "@nestjs/common";
 import { z } from "zod";
 
-export function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
+export function parseBody<TSchema extends z.ZodType>(
+  schema: TSchema,
+  body: unknown,
+): z.output<TSchema> {
   const result = schema.safeParse(body);
   if (!result.success) {
     throw new BadRequestException({
