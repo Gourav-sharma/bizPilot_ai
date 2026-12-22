@@ -735,15 +735,87 @@ export default function App() {
             </>
           )}
 
-          {["quotations", "invoices", "payments", "reports"].includes(view) && (
-            <section className="coming-soon surface-card">
-              <div className="coming-icon">✦</div>
-              <p className="eyebrow">NEXT PRODUCT MODULE</p>
-              <h1>{navItems.find((item) => item.id === view)?.label}</h1>
-              <p>This section is planned for the next development milestone. Your workspace, customer and lead data are already connected.</p>
-              <button className="outline-button" onClick={() => setView("overview")}>Back to overview</button>
-            </section>
+          {view === "quotations" && (
+            <>
+              <div className="page-heading">
+                <div><p className="eyebrow">SALES DOCUMENTS</p><h1>Quotations</h1><p>Prepare customer proposals and issue them when approved.</p></div>
+                <button className="primary-button" onClick={() => setShowQuotationForm(true)}>＋ Create quotation</button>
+              </div>
+              <section className="surface-card data-card">
+                <div className="data-toolbar"><div><h2>All quotations <span className="count-pill">{quotations.length}</span></h2><p>Draft and issued quotations for this workspace.</p></div><button className="outline-button" onClick={() => setRefreshCounter((value) => value + 1)}>↻ Refresh</button></div>
+                {pageLoading ? <LoadingState /> : quotations.length ? <div className="table-scroll"><table><thead><tr><th>Quotation</th><th>Customer</th><th>Created</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                  {quotations.map((quotation) => <tr key={quotation.id}><td><strong className="lead-title">{quotation.number}</strong><small className="table-subtitle">{quotation.items?.length ?? 0} line items</small></td><td>{quotation.customer?.name ?? quotation.customerName}</td><td>{dateLabel(quotation.createdAt)}</td><td>{currencyLabel(quotation.total, activeBusiness?.currency ?? "INR")}</td><td><span className={`status-chip status-${quotation.status.toLowerCase()}`}>{statusLabel(quotation.status)}</span></td><td>{quotation.status === "DRAFT" ? <button className="text-button" onClick={() => void issueQuotation(quotation)}>Issue quotation</button> : "—"}</td></tr>)}
+                </tbody></table></div> : <EmptyState title="No quotations yet" text="Create a draft quotation for one of your customers." />}
+              </section>
+            </>
           )}
+
+          {view === "invoices" && (
+            <>
+              <div className="page-heading">
+                <div><p className="eyebrow">BILLING</p><h1>Invoices</h1><p>Create draft invoices, issue them, and track collected amounts.</p></div>
+                <button className="primary-button" onClick={() => setShowInvoiceForm(true)}>＋ Create invoice</button>
+              </div>
+              <section className="surface-card data-card">
+                <div className="data-toolbar"><div><h2>All invoices <span className="count-pill">{invoices.length}</span></h2><p>Invoice totals and payment status for this workspace.</p></div><button className="outline-button" onClick={() => setRefreshCounter((value) => value + 1)}>↻ Refresh</button></div>
+                {pageLoading ? <LoadingState /> : invoices.length ? <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Due date</th><th>Total</th><th>Paid</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                  {invoices.map((invoice) => <tr key={invoice.id}><td><strong className="lead-title">{invoice.number}</strong></td><td>{invoice.customer?.name ?? invoice.customerName}</td><td>{invoice.dueDate ? dateLabel(invoice.dueDate) : "—"}</td><td>{currencyLabel(invoice.total, activeBusiness?.currency ?? "INR")}</td><td>{currencyLabel(invoice.amountPaid, activeBusiness?.currency ?? "INR")}</td><td><span className={`status-chip status-${invoice.status.toLowerCase()}`}>{statusLabel(invoice.status)}</span></td><td>{invoice.status === "DRAFT" ? <button className="text-button" onClick={() => void issueInvoice(invoice)}>Issue invoice</button> : invoice.status === "ISSUED" ? <button className="text-button" onClick={() => setView("payments")}>Payments →</button> : "—"}</td></tr>)}
+                </tbody></table></div> : <EmptyState title="No invoices yet" text="Create a draft invoice for a customer and issue it when ready." />}
+              </section>
+            </>
+          )}
+
+          {view === "payments" && (
+            <>
+              <div className="page-heading">
+                <div><p className="eyebrow">CASH FLOW</p><h1>Payments</h1><p>Record money received and keep outstanding balances visible.</p></div>
+                <button className="outline-button" onClick={() => setRefreshCounter((value) => value + 1)}>↻ Refresh</button>
+              </div>
+              <div className="metric-grid">
+                <MetricCard title="Outstanding balance" value={currencyLabel(totalOutstanding, activeBusiness?.currency ?? "INR")} helper="Across issued invoices" icon="₹" />
+                <MetricCard title="Open invoices" value={outstandingInvoices.length.toLocaleString()} helper="Invoices with a balance due" icon="▧" />
+                <MetricCard title="Payments recorded" value={payments.length.toLocaleString()} helper="Most recent 100 entries" icon="✓" />
+                <MetricCard title="Collected" value={currencyLabel(payments.reduce((sum, payment) => sum + Number(payment.amount), 0), activeBusiness?.currency ?? "INR")} helper="From the latest 100 payments" icon="↗" />
+              </div>
+              <section className="surface-card data-card payment-outstanding">
+                <div className="data-toolbar"><div><h2>Outstanding invoices <span className="count-pill">{outstandingInvoices.length}</span></h2><p>Record a payment against an issued invoice.</p></div></div>
+                {pageLoading ? <LoadingState /> : outstandingInvoices.length ? <div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Customer</th><th>Due date</th><th>Invoice total</th><th>Balance due</th><th>Action</th></tr></thead><tbody>
+                  {outstandingInvoices.map((invoice) => <tr key={invoice.id}><td><strong className="lead-title">{invoice.number}</strong></td><td>{invoice.customer.name}</td><td>{invoice.dueDate ? dateLabel(invoice.dueDate) : "—"}</td><td>{currencyLabel(invoice.total, activeBusiness?.currency ?? "INR")}</td><td><strong>{currencyLabel(invoice.balanceDue, activeBusiness?.currency ?? "INR")}</strong></td><td><button className="text-button" onClick={() => openPaymentForm(invoice)}>Record payment</button></td></tr>)}
+                </tbody></table></div> : <EmptyState title="Nothing outstanding" text="Issued invoices with an unpaid balance will appear here." />}
+              </section>
+              <section className="surface-card data-card recent-leads">
+                <div className="data-toolbar"><div><h2>Payment ledger <span className="count-pill">{payments.length}</span></h2><p>Recorded receipts for this workspace.</p></div></div>
+                {pageLoading ? <LoadingState /> : payments.length ? <div className="table-scroll"><table><thead><tr><th>Received</th><th>Invoice</th><th>Method</th><th>Reference</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+                  {payments.map((payment) => <tr key={payment.id}><td>{dateLabel(payment.receivedAt ?? payment.createdAt)}</td><td><strong className="lead-title">{payment.invoice.number}</strong></td><td>{payment.method ?? "—"}</td><td>{payment.reference ?? "—"}</td><td>{currencyLabel(payment.amount, activeBusiness?.currency ?? "INR")}</td><td><span className="status-chip status-won">{statusLabel(payment.status)}</span></td></tr>)}
+                </tbody></table></div> : <EmptyState title="No payments recorded" text="When a customer pays an issued invoice, record the receipt here." />}
+              </section>
+            </>
+          )}
+
+          {view === "reports" && (
+            <>
+              <div className="page-heading">
+                <div><p className="eyebrow">BUSINESS INSIGHTS</p><h1>Reports</h1><p>A quick read on customers, sales activity, invoicing and collections.</p></div>
+                <button className="outline-button" onClick={() => setRefreshCounter((value) => value + 1)}>↻ Refresh</button>
+              </div>
+              {pageLoading ? <LoadingState /> : reportSummary ? <>
+                <div className="metric-grid">
+                  <MetricCard title="Customers" value={reportSummary.customers.toLocaleString()} helper="In this workspace" icon="◎" />
+                  <MetricCard title="Sales leads" value={reportSummary.leads.toLocaleString()} helper="All pipeline stages" icon="↗" />
+                  <MetricCard title="Quotations" value={reportSummary.quotations.toLocaleString()} helper="Draft and issued" icon="▤" />
+                  <MetricCard title="Issued invoices" value={reportSummary.issuedInvoices.toLocaleString()} helper="Excludes drafts and voids" icon="▧" />
+                  <MetricCard title="Invoiced value" value={currencyLabel(reportSummary.invoicedAmount, activeBusiness?.currency ?? "INR")} helper="Issued invoices" icon="₹" />
+                  <MetricCard title="Payments received" value={currencyLabel(reportSummary.paymentsReceived, activeBusiness?.currency ?? "INR")} helper="Completed ledger entries" icon="✓" />
+                  <MetricCard title="Outstanding" value={currencyLabel(reportSummary.outstandingAmount, activeBusiness?.currency ?? "INR")} helper="Unpaid invoice balance" icon="◷" />
+                  <MetricCard title="Overdue invoices" value={reportSummary.overdueInvoiceCount.toLocaleString()} helper="Past due with a balance" icon="!" />
+                </div>
+                <section className="surface-card reports-pipeline"><div className="card-heading"><div><h2>Lead distribution</h2><p>Current count by pipeline stage</p></div><button className="text-button" onClick={() => setView("leads")}>Open leads →</button></div>
+                  <div className="pipeline-list">{leadStatuses.map((status) => <div className="pipeline-row" key={status}><span>{statusLabel(status)}</span><div className="pipeline-track"><div className={`pipeline-fill status-${status.toLowerCase()}`} style={{ width: `${(reportSummary.leadStatusCounts[status] ?? 0) / Math.max(1, reportSummary.leads) * 100}%` }} /></div><strong>{reportSummary.leadStatusCounts[status] ?? 0}</strong></div>)}</div>
+                </section>
+              </> : <EmptyState title="Reports unavailable" text="Refresh the page or check your report permission." />}
+            </>
+          )}
+ )}
         </div>
       </main>
 
