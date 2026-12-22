@@ -22,10 +22,10 @@ export class LeadsService {
       data: {
         businessId,
         title: input.title,
-        customerId: input.customerId,
-        source: input.source,
+        customerId: input.customerId ?? null,
+        source: input.source ?? null,
         expectedValue: input.expectedValue === undefined
-          ? undefined
+          ? null
           : new Prisma.Decimal(input.expectedValue),
       },
       include: { customer: true },
@@ -63,13 +63,17 @@ export class LeadsService {
 
   async update(businessId: string, id: string, input: UpdateLeadInput) {
     await this.assertCustomerBelongsToBusiness(businessId, input.customerId);
-    const { expectedValue, ...rest } = input;
-    const data: Prisma.LeadUpdateManyMutationInput = {
-      ...rest,
-      ...(expectedValue === undefined
-        ? {}
-        : { expectedValue: expectedValue === null ? null : new Prisma.Decimal(expectedValue) }),
-    };
+    const data: Prisma.LeadUpdateManyMutationInput = {};
+    if (input.title !== undefined) data.title = input.title;
+    if (input.customerId !== undefined) data.customerId = input.customerId;
+    if (input.source !== undefined) data.source = input.source;
+    if (input.status !== undefined) data.status = input.status;
+    if (input.expectedValue !== undefined) {
+      data.expectedValue = input.expectedValue === null
+        ? null
+        : new Prisma.Decimal(input.expectedValue);
+    }
+
     const result = await this.prisma.lead.updateMany({ where: { id, businessId }, data });
     if (result.count === 0) throw new NotFoundException("Lead not found.");
     return this.getById(businessId, id);
