@@ -33,3 +33,34 @@ export const updateLeadSchema = z.object({
   expectedValue: z.number().nonnegative().nullable().optional(),
 });
 export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
+
+
+export const documentItemSchema = z.object({
+  description: z.string().trim().min(1).max(240),
+  quantity: z.number().positive().max(1000000),
+  unitPrice: z.number().nonnegative().max(1000000000),
+  taxRate: z.number().min(0).max(100).optional(),
+});
+export type DocumentItemInput = z.infer<typeof documentItemSchema>;
+
+export const createQuotationSchema = z.object({
+  customerId: z.string().uuid(),
+  items: z.array(documentItemSchema).min(1).max(100),
+});
+export type CreateQuotationInput = z.infer<typeof createQuotationSchema>;
+
+export const createInvoiceSchema = z.object({
+  customerId: z.string().uuid(),
+  dueDate: z.iso.date().optional(),
+  items: z.array(documentItemSchema).min(1).max(100),
+});
+export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;
+
+export const recordPaymentSchema = z.object({
+  invoiceId: z.string().uuid(),
+  amount: z.number().positive().max(1000000000),
+  method: z.string().trim().max(40).optional(),
+  reference: z.string().trim().max(120).optional(),
+  idempotencyKey: z.string().trim().min(8).max(120).optional(),
+});
+export type RecordPaymentInput = z.infer<typeof recordPaymentSchema>;
