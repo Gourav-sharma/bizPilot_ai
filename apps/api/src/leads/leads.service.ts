@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { LeadStatus, Prisma } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import type { CreateLeadInput, UpdateLeadInput } from "@bizpilot/shared";
 
@@ -37,7 +37,7 @@ export class LeadsService {
     const limit = Math.min(100, Math.max(1, Number.parseInt(limitText ?? "20", 10) || 20));
     const where: Prisma.LeadWhereInput = {
       businessId,
-      ...(status ? { status: status as Prisma.EnumLeadStatusFilter["equals"] } : {}),
+      ...(status ? { status: status as LeadStatus } : {}),
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.lead.findMany({
