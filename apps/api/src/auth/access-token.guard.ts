@@ -15,6 +15,7 @@ type IdentityClaims = JWTPayload & {
   name?: unknown;
   scope?: unknown;
   scp?: unknown;
+  scopes?: unknown;
 };
 
 @Injectable()
@@ -90,7 +91,7 @@ export class AccessTokenGuard implements CanActivate {
     });
 
     request.authUser = { id: user.id, email: user.email, name: user.name };
-    const scopeClaim = claims.scope ?? claims.scp;
+    const scopeClaim = claims.scope ?? claims.scp ?? claims.scopes;
     request.scopes = typeof scopeClaim === "string"
       ? scopeClaim.trim().split(" ").filter(Boolean)
       : Array.isArray(scopeClaim)
