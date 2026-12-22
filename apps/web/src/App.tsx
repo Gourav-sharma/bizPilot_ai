@@ -950,6 +950,6 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
  * Open the dashboard with ?demo=1 to inspect all product sections.
  */
 export default function App() {
-  const demoMode = new URLSearchParams(window.location.search).get("demo") === "1";
+  const demoMode = import.meta.env.VITE_DEMO_MODE === "1" || new URLSearchParams(window.location.search).get("demo") === "1";
   return demoMode ? <DemoDashboard /> : <AuthenticatedDashboard />;
 }
