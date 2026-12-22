@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 
 async function bootstrap(): Promise<void> {
@@ -14,6 +15,18 @@ async function bootstrap(): Promise<void> {
     allowedHeaders: ["Content-Type", "Authorization", "X-Business-Id"],
   });
   app.enableShutdownHooks();
+
+  // Swagger is deliberately disabled in production unless separately protected.
+  if (process.env.NODE_ENV !== "production") {
+    const openApiConfig = new DocumentBuilder()
+      .setTitle("BizPilot AI API")
+      .setDescription("Business operations API for BizPilot AI.")
+      .setVersion("0.1.0")
+      .addBearerAuth()
+      .build();
+    const openApiDocument = SwaggerModule.createDocument(app, openApiConfig);
+    SwaggerModule.setup("docs", app, openApiDocument);
+  }
 
   const port = Number(process.env.API_PORT ?? 4000);
   await app.listen(port);
