@@ -7,7 +7,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "lint": "eslint .",
-    "test": "jest"
+    "test": "vitest run"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.14",
@@ -28,6 +28,7 @@
     "@nestjs/testing": "^11.2.14",
     "@types/node": "^24.3.0",
     "typescript": "^5.9.2",
-    "@types/express": "^5.0.3"
+    "@types/express": "^5.0.3",
+    "vitest": "^3.2.4"
   }
 }
