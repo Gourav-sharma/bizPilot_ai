@@ -8,7 +8,15 @@ export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(businessId: string, input: CreateCustomerInput) {
-    return this.prisma.customer.create({ data: { ...input, businessId } });
+    return this.prisma.customer.create({
+      data: {
+        businessId,
+        name: input.name,
+        email: input.email ?? null,
+        phone: input.phone ?? null,
+        notes: input.notes ?? null,
+      },
+    });
   }
 
   async list(businessId: string, q?: string, pageText?: string, limitText?: string) {
@@ -47,9 +55,15 @@ export class CustomersService {
   }
 
   async update(businessId: string, id: string, input: UpdateCustomerInput) {
+    const data: Prisma.CustomerUpdateManyMutationInput = {};
+    if (input.name !== undefined) data.name = input.name;
+    if (input.email !== undefined) data.email = input.email;
+    if (input.phone !== undefined) data.phone = input.phone;
+    if (input.notes !== undefined) data.notes = input.notes;
+
     const result = await this.prisma.customer.updateMany({
       where: { id, businessId },
-      data: input,
+      data,
     });
     if (result.count === 0) throw new NotFoundException("Customer not found.");
     return this.getById(businessId, id);
