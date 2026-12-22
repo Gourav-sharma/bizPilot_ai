@@ -28,7 +28,7 @@ Set these values in `.env` before calling protected API routes:
 - `AUTH_AUDIENCE`: must exactly match `MCP_SERVER_URL`, the canonical MCP resource URL expected in the access token. For local development that is `http://localhost:4100/mcp`; in production it will be your public HTTPS MCP endpoint.
 - `AUTH_JWKS_URL`: provider's public JSON Web Key Set endpoint.
 
-The access token must contain `sub`, a verified `email` claim, `exp`, the MCP resource in `aud`, and the required scopes. The provider must echo the OAuth `resource` parameter into the token audience and support authorization-code + PKCE with S256. Configure these scope names in the provider: `business:read`, `business:write`, `customers:read`, `customers:write`, `leads:read`, and `leads:write`.
+The access token must contain `sub`, a verified `email` claim, `exp`, the MCP resource in `aud`, and the required scopes. The provider must echo the OAuth `resource` parameter into the token audience and support authorization-code + PKCE with S256. Configure these scope names in the provider: `bizpilot:connect`, `business:read`, `business:write`, `customers:read`, `customers:write`, `leads:read`, and `leads:write`.
 
 No identity provider has been connected yet. The protected API/MCP routes return HTTP 503 until the issuer, matching resource audience and JWKS URL are configured. The MCP server publishes protected-resource metadata and uses the provider as its authorization server; it does not issue tokens itself. Do not put client secrets or private keys in GitHub source files; use a secret manager for deployed environments.
 
