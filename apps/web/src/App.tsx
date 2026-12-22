@@ -1,38 +1,592 @@
-const modules = [
-  ["Customers", "Keep customer details and conversations organized."],
-  ["Leads", "Track prospects from first contact to conversion."],
-  ["Quotations", "Prepare and follow up on business quotations."],
-  ["Invoices", "Create invoices and monitor outstanding balances."],
-  ["Payments", "Record payments and understand cash flow."],
-  ["Reports", "Get a clear view of day-to-day business activity."],
-];
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import type { User } from "oidc-client-ts";
+import { oidcConfigured, oidcUserManager } from "./auth/oidc";
+import {
+  apiRequest,
+  type Business,
+  type Customer,
+  type Lead,
+  type LeadStatus,
+  type Paginated,
+} from "./lib/api";
+
+type View = "overview" | "customers" | "leads" | "quotations" | "invoices" | "payments" | "reports";
+
+const leadStatuses: LeadStatus[] = ["NEW", "CONTACTED", "QUALIFIED", "PROPOSAL", "WON", "LOST"];
+
+function initials(value: string): string {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "U";
+}
+
+function dateLabel(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date);
+}
+
+function currencyLabel(value: string | number | null, currency: string): string {
+  if (value === null || value === undefined) return "—";
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(Number(value));
+  } catch {
+    return String(value);
+  }
+}
 
 export default function App() {
-  return (
-    <main className="shell">
-      <nav className="topbar">
-        <div className="brand-mark">B</div>
-        <span className="brand-name">BizPilot <span>AI</span></span>
-        <span className="preview-label">PRODUCT PREVIEW</span>
-      </nav>
-      <section className="hero">
-        <p className="eyebrow">YOUR BUSINESS, IN CONTROL</p>
-        <h1>Run your business.<br /><span>Not your paperwork.</span></h1>
-        <p className="intro">A simpler way for small businesses to manage customers, leads, quotations, invoices and payments — with AI assistance when you need it.</p>
-        <div className="hero-actions"><button type="button" disabled>Dashboard coming soon</button><span>Early product foundation</span></div>
-      </section>
-      <section className="modules">
-        <div className="section-heading"><p className="eyebrow">ONE CONNECTED WORKSPACE</p><h2>Everyday operations, organized.</h2></div>
-        <div className="card-grid">
-          {modules.map(([name, description], index) => (
-            <article className="module-card" key={name}>
-              <div className="module-number">0{index + 1}</div>
-              <h3>{name}</h3><p>{description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-      <footer>© {new Date().getFullYear()} BizPilot AI · Built for small businesses</footer>
-    </main>
+  const [user, setUser] = useState<User | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [activeBusinessId, setActiveBusinessId] = useState("");
+  const [view, setView] = useState<View>("overview");
+  const [pageLoading, setPageLoading] = useState(false);
+  const [apiError, setApiError] = useState("");
+  const [toast, setToast] = useState("");
+  const [refreshCounter, setRefreshCounter] = useState(0);
+
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [leadStatusFilter, setLeadStatusFilter] = useState("ALL");
+  const [customerTotal, setCustomerTotal] = useState(0);
+  const [leadTotal, setLeadTotal] = useState(0);
+
+  const [showCustomerForm, setShowCustomerForm] = useState(false);
+  const [customerForm, setCustomerForm] = useState({ name: "", email: "", phone: "", notes: "" });
+  const [showLeadForm, setShowLeadForm] = useState(false);
+  const [leadForm, setLeadForm] = useState({ title: "", customerId: "", source: "", expectedValue: "" });
+  const [businessName, setBusinessName] = useState("");
+  const [businessCurrency, setBusinessCurrency] = useState("INR");
+  const [creating, setCreating] = useState(false);
+
+  const accessToken = user?.access_token;
+  const activeBusiness = useMemo(
+    () => businesses.find((business) => business.id === activeBusinessId),
+    [businesses, activeBusinessId],
   );
+  const displayName =
+    (user?.profile?.name as string | undefined) ||
+    (user?.profile?.preferred_username as string | undefined) ||
+    (user?.profile?.email as string | undefined) ||
+    "Your account";
+  const email = (user?.profile?.email as string | undefined) ?? "";
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSession() {
+      if (!oidcUserManager) {
+        setSessionReady(true);
+        return;
+      }
+      try {
+        const isCallback = window.location.pathname === "/auth/callback";
+        const currentUser = isCallback
+          ? await oidcUserManager.signinRedirectCallback()
+          : await oidcUserManager.getUser();
+        if (isCallback) window.history.replaceState({}, document.title, "/");
+        if (!cancelled) setUser(currentUser && !currentUser.expired ? currentUser : null);
+      } catch (error) {
+        if (!cancelled) setAuthError(error instanceof Error ? error.message : "Sign-in could not be completed.");
+      } finally {
+        if (!cancelled) setSessionReady(true);
+      }
+    }
+    void loadSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!oidcUserManager) return;
+    const onLoaded = (nextUser: User) => setUser(nextUser);
+    const onUnloaded = () => setUser(null);
+    oidcUserManager.events.addUserLoaded(onLoaded);
+    oidcUserManager.events.addUserUnloaded(onUnloaded);
+    return () => {
+      oidcUserManager.events.removeUserLoaded(onLoaded);
+      oidcUserManager.events.removeUserUnloaded(onUnloaded);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setBusinesses([]);
+      setActiveBusinessId("");
+      return;
+    }
+    let cancelled = false;
+    async function loadBusinesses() {
+      try {
+        setApiError("");
+        const result = await apiRequest<Business[]>("/businesses", accessToken!);
+        if (cancelled) return;
+        setBusinesses(result);
+        setActiveBusinessId((current) =>
+          result.some((business) => business.id === current) ? current : result[0]?.id ?? "",
+        );
+      } catch (error) {
+        if (!cancelled) setApiError(error instanceof Error ? error.message : "Unable to load business workspaces.");
+      }
+    }
+    void loadBusinesses();
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, refreshCounter]);
+
+  useEffect(() => {
+    if (!accessToken || !activeBusinessId) return;
+    let cancelled = false;
+
+    async function loadPageData() {
+      setPageLoading(true);
+      setApiError("");
+      try {
+        if (view === "overview") {
+          const [customerPage, leadPage] = await Promise.all([
+            apiRequest<Paginated<Customer>>("/customers?limit=1", accessToken!, {}, activeBusinessId),
+            apiRequest<Paginated<Lead>>("/leads?limit=100", accessToken!, {}, activeBusinessId),
+          ]);
+          if (!cancelled) {
+            setCustomerTotal(customerPage.pagination.total);
+            setLeadTotal(leadPage.pagination.total);
+            setLeads(leadPage.items);
+          }
+        } else if (view === "customers" || view === "leads") {
+          const params = new URLSearchParams({ page: "1", limit: "100" });
+          if (view === "customers" && customerSearch.trim()) params.set("q", customerSearch.trim());
+          if (view === "leads" && leadStatusFilter !== "ALL") params.set("status", leadStatusFilter);
+
+          const [customerPage, leadPage] = await Promise.all([
+            view === "customers"
+              ? apiRequest<Paginated<Customer>>(`/customers?${params.toString()}`, accessToken!, {}, activeBusinessId)
+              : apiRequest<Paginated<Customer>>("/customers?limit=100", accessToken!, {}, activeBusinessId),
+            view === "leads"
+              ? apiRequest<Paginated<Lead>>(`/leads?${params.toString()}`, accessToken!, {}, activeBusinessId)
+              : apiRequest<Paginated<Lead>>("/leads?limit=100", accessToken!, {}, activeBusinessId),
+          ]);
+          if (!cancelled) {
+            setCustomers(customerPage.items);
+            setCustomerTotal(customerPage.pagination.total);
+            setLeads(leadPage.items);
+            setLeadTotal(leadPage.pagination.total);
+          }
+        }
+      } catch (error) {
+        if (!cancelled) setApiError(error instanceof Error ? error.message : "Unable to load business data.");
+      } finally {
+        if (!cancelled) setPageLoading(false);
+      }
+    }
+
+    void loadPageData();
+    return () => {
+      cancelled = true;
+    };
+  }, [accessToken, activeBusinessId, view, customerSearch, leadStatusFilter, refreshCounter]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const handle = window.setTimeout(() => setToast(""), 3200);
+    return () => window.clearTimeout(handle);
+  }, [toast]);
+
+  async function signIn() {
+    if (!oidcUserManager) return;
+    setAuthError("");
+    try {
+      await oidcUserManager.signinRedirect();
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Unable to start sign-in.");
+    }
+  }
+
+  async function signOut() {
+    if (!oidcUserManager) return;
+    try {
+      await oidcUserManager.signoutRedirect();
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Unable to sign out.");
+    }
+  }
+
+  async function createWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken) return;
+    setCreating(true);
+    setApiError("");
+    try {
+      const created = await apiRequest<Business>(
+        "/businesses",
+        accessToken,
+        {
+          method: "POST",
+          body: JSON.stringify({ name: businessName, currency: businessCurrency }),
+        },
+      );
+      setBusinesses((current) => [...current, created]);
+      setActiveBusinessId(created.id);
+      setBusinessName("");
+      setToast("Workspace created.");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to create workspace.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function createCustomer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || !activeBusinessId) return;
+    setCreating(true);
+    setApiError("");
+    try {
+      await apiRequest<Customer>(
+        "/customers",
+        accessToken,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: customerForm.name,
+            email: customerForm.email || undefined,
+            phone: customerForm.phone || undefined,
+            notes: customerForm.notes || undefined,
+          }),
+        },
+        activeBusinessId,
+      );
+      setCustomerForm({ name: "", email: "", phone: "", notes: "" });
+      setShowCustomerForm(false);
+      setRefreshCounter((value) => value + 1);
+      setToast("Customer saved.");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to create customer.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function createLead(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || !activeBusinessId) return;
+    setCreating(true);
+    setApiError("");
+    try {
+      await apiRequest<Lead>(
+        "/leads",
+        accessToken,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            title: leadForm.title,
+            customerId: leadForm.customerId || undefined,
+            source: leadForm.source || undefined,
+            expectedValue: leadForm.expectedValue ? Number(leadForm.expectedValue) : undefined,
+          }),
+        },
+        activeBusinessId,
+      );
+      setLeadForm({ title: "", customerId: "", source: "", expectedValue: "" });
+      setShowLeadForm(false);
+      setRefreshCounter((value) => value + 1);
+      setToast("Lead created.");
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : "Unable to create lead.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function updateLeadStatus(id: string, status: LeadStatus) {
+    if (!accessToken || !activeBusinessId) return;
+    setApiError("");
+    try {
+      await apiRequest<Lead>(
+        `/leads/${encodeURIComponent(id)}`,
+        { method: "PATCH", body: JSON.stringify({ status }) } as unknown as string,
+      );
+    } catch {
+      // The request is retried below using the API client signature with the token.
+      try {
+        await apiRequest<Lead>(
+          `/leads/${encodeURIComponent(id)}`,
+          accessToken,
+          { method: "PATCH", body: JSON.stringify({ status }) },
+          activeBusinessId,
+        );
+        setRefreshCounter((value) => value + 1);
+        setToast("Lead status updated.");
+      } catch (error) {
+        setApiError(error instanceof Error ? error.message : "Unable to update lead.");
+      }
+    }
+  }
+
+  if (!sessionReady) {
+    return <div className="boot-screen"><div className="brand-mark">B</div><span>Loading BizPilot AI…</span></div>;
+  }
+
+  if (!user || user.expired || !accessToken) {
+    return (
+      <div className="auth-screen">
+        <div className="auth-left">
+          <div className="brand-lockup"><div className="brand-mark">B</div><span>BizPilot <b>AI</b></span></div>
+          <div className="auth-message">
+            <p className="eyebrow">SMALL BUSINESS, CLEARER CONTROL</p>
+            <h1>Run the work.<br /><span>See the whole picture.</span></h1>
+            <p>Keep customers, sales leads and everyday business activity organized in one workspace, with AI tools alongside your dashboard.</p>
+            <div className="auth-benefits">
+              <span><i>✓</i> Customer and lead tracking</span>
+              <span><i>✓</i> Quotations, invoices and payment workflows</span>
+              <span><i>✓</i> Business insights from plain-language questions</span>
+            </div>
+          </div>
+          <small>© {new Date().getFullYear()} BizPilot AI</small>
+        </div>
+        <div className="auth-right">
+          <div className="login-card">
+            <div className="login-icon">↗</div>
+            <h2>Welcome to BizPilot AI</h2>
+            <p>Sign in securely to access your business workspace.</p>
+            {!oidcConfigured ? (
+              <div className="setup-warning">
+                <strong>Sign-in is not configured yet</strong>
+                <span>Set the OIDC authority, client ID and resource URL in the web environment. See <code>docs/LOCAL_SETUP.md</code>.</span>
+              </div>
+            ) : (
+              <button className="primary-button full-button" onClick={() => void signIn()}>Sign in securely <span>→</span></button>
+            )}
+            {authError && <div className="error-banner">{authError}</div>}
+            <div className="login-security"><span>⌑</span> Your sign-in is handled by your configured identity provider.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (businesses.length === 0 && !pageLoading) {
+    return (
+      <div className="onboarding-screen">
+        <div className="brand-lockup"><div className="brand-mark">B</div><span>BizPilot <b>AI</b></span></div>
+        <div className="onboarding-card">
+          <p className="eyebrow">FIRST STEP</p>
+          <h1>Create your business workspace</h1>
+          <p>Your customers and sales activity will be organized here. You can add more workspaces later.</p>
+          <form onSubmit={(event) => void createWorkspace(event)}>
+            <label>Business name<input required value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="e.g. Sharma Traders" /></label>
+            <label>Currency<select value={businessCurrency} onChange={(event) => setBusinessCurrency(event.target.value)}><option value="INR">INR · Indian Rupee</option><option value="USD">USD · US Dollar</option><option value="GBP">GBP · Pound Sterling</option><option value="AED">AED · UAE Dirham</option></select></label>
+            <button className="primary-button full-button" disabled={creating}>{creating ? "Creating…" : "Create workspace"}</button>
+          </form>
+          {apiError && <div className="error-banner">{apiError}</div>}
+        </div>
+        <button className="text-button onboarding-signout" onClick={() => void signOut()}>Sign out</button>
+      </div>
+    );
+  }
+
+  const navItems: Array<{ id: View; label: string; icon: string; section?: string }> = [
+    { id: "overview", label: "Overview", icon: "⌂" },
+    { id: "customers", label: "Customers", icon: "◎", section: "RELATIONSHIPS" },
+    { id: "leads", label: "Sales leads", icon: "↗" },
+    { id: "quotations", label: "Quotations", icon: "▤", section: "OPERATIONS" },
+    { id: "invoices", label: "Invoices", icon: "▧" },
+    { id: "payments", label: "Payments", icon: "₹" },
+    { id: "reports", label: "Reports", icon: "◷", section: "INSIGHTS" },
+  ];
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand-lockup"><div className="brand-mark">B</div><span>BizPilot <b>AI</b></span></div>
+        <div className="workspace-label">WORKSPACE</div>
+        <div className="workspace-badge"><div className="workspace-avatar">{initials(activeBusiness?.name ?? "Business")}</div><div className="workspace-copy"><strong>{activeBusiness?.name ?? "Business"}</strong><small>{activeBusiness?.role ?? "Member"}</small></div><span className="workspace-chevron">⌄</span></div>
+        <nav className="side-nav">
+          {navItems.map((item) => (
+            <div key={item.id}>
+              {item.section && <div className="nav-section">{item.section}</div>}
+              <button className={`nav-link ${view === item.id ? "active" : ""}`} onClick={() => setView(item.id)}>
+                <span className="nav-icon">{item.icon}</span>{item.label}
+                {["quotations", "invoices", "payments", "reports"].includes(item.id) && <span className="nav-soon">Soon</span>}
+              </button>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-ai"><div className="ai-spark">✦</div><strong>Ask BizPilot AI</strong><span>Use your business data in ChatGPT.</span><small>MCP connection available after server setup.</small></div>
+          <div className="sidebar-user"><div className="user-avatar">{initials(displayName)}</div><div className="user-copy"><strong>{displayName}</strong><small>{email || "Signed in"}</small></div><button className="icon-button" title="Sign out" onClick={() => void signOut()}>↪</button></div>
+        </div>
+      </aside>
+
+      <main className="main-panel">
+        <header className="topbar">
+          <div className="mobile-brand"><div className="brand-mark">B</div><span>BizPilot <b>AI</b></span></div>
+          <div className="breadcrumbs">Workspace <span>/</span> <strong>{navItems.find((item) => item.id === view)?.label ?? "Overview"}</strong></div>
+          <div className="topbar-actions">
+            <select className="business-select" aria-label="Active business" value={activeBusinessId} onChange={(event) => setActiveBusinessId(event.target.value)}>
+              {businesses.map((business) => <option key={business.id} value={business.id}>{business.name}</option>)}
+            </select>
+            <button className="new-workspace-button" onClick={() => { setBusinessName(""); setView("overview"); setShowCustomerForm(false); }}>+ <span>Workspace</span></button>
+            <div className="user-avatar top-avatar">{initials(displayName)}</div>
+          </div>
+        </header>
+
+        <div className="content-area">
+          {apiError && <div className="error-banner page-error"><span>{apiError}</span><button onClick={() => setApiError("")}>×</button></div>}
+          {view === "overview" && (
+            <>
+              <div className="page-heading">
+                <div><p className="eyebrow">BUSINESS OVERVIEW</p><h1>Good to see you, {displayName.split(" ")[0]}.</h1><p>Here’s what’s happening in {activeBusiness?.name ?? "your business"} today.</p></div>
+                <button className="outline-button" onClick={() => setRefreshCounter((value) => value + 1)}>↻ Refresh</button>
+              </div>
+              <div className="metric-grid">
+                <MetricCard title="Total customers" value={customerTotal.toLocaleString()} helper="In this workspace" icon="◎" />
+                <MetricCard title="Sales leads" value={leadTotal.toLocaleString()} helper="Across all lead stages" icon="↗" />
+                <MetricCard title="Qualified leads" value={leads.filter((lead) => lead.status === "QUALIFIED").length.toLocaleString()} helper="First 100 recent leads" icon="◇" />
+                <MetricCard title="Won leads" value={leads.filter((lead) => lead.status === "WON").length.toLocaleString()} helper="First 100 recent leads" icon="✓" />
+              </div>
+              <div className="overview-grid">
+                <section className="surface-card">
+                  <div className="card-heading"><div><h2>Sales pipeline</h2><p>Recent leads grouped by status</p></div><button className="text-button" onClick={() => setView("leads")}>View leads →</button></div>
+                  <div className="pipeline-list">
+                    {leadStatuses.map((status) => {
+                      const count = leads.filter((lead) => lead.status === status).length;
+                      const total = Math.max(1, leads.length);
+                      return <div className="pipeline-row" key={status}><span>{statusLabel(status)}</span><div className="pipeline-track"><div className={`pipeline-fill status-${status.toLowerCase()}`} style={{ width: `${(count / total) * 100}%` }} /></div><strong>{count}</strong></div>;
+                    })}
+                  </div>
+                  {leads.length === 0 && <EmptyState title="No leads yet" text="Create your first lead to start tracking opportunities." />}
+                </section>
+                <section className="surface-card">
+                  <div className="card-heading"><div><h2>Quick actions</h2><p>Common tasks for your workspace</p></div></div>
+                  <div className="quick-actions">
+                    <button onClick={() => { setView("customers"); setShowCustomerForm(true); }}><span className="quick-icon violet">＋</span><span><strong>Add a customer</strong><small>Save a new customer record</small></span><b>→</b></button>
+                    <button onClick={() => { setView("leads"); setShowLeadForm(true); }}><span className="quick-icon mint">↗</span><span><strong>Create a sales lead</strong><small>Track a new opportunity</small></span><b>→</b></button>
+                    <button onClick={() => setView("reports")}><span className="quick-icon amber">▥</span><span><strong>View reports</strong><small>Understand business activity</small></span><b>→</b></button>
+                  </div>
+                </section>
+              </div>
+              <section className="surface-card recent-leads">
+                <div className="card-heading"><div><h2>Recent sales leads</h2><p>Your latest opportunities</p></div><button className="text-button" onClick={() => setView("leads")}>All leads →</button></div>
+                {leads.length > 0 ? <LeadTable leads={leads.slice(0, 5)} currency={activeBusiness?.currency ?? "INR"} onStatusChange={updateLeadStatus} compact /> : <EmptyState title="Your pipeline is ready" text="New opportunities will appear here when you add leads." />}
+              </section>
+            </>
+          )}
+
+          {view === "customers" && (
+            <>
+              <div className="page-heading">
+                <div><p className="eyebrow">RELATIONSHIPS</p><h1>Customers</h1><p>Keep customer details organized and easy to find.</p></div>
+                <button className="primary-button" onClick={() => setShowCustomerForm(true)}>＋ Add customer</button>
+              </div>
+              <section className="surface-card data-card">
+                <div className="data-toolbar"><div><h2>All customers <span className="count-pill">{customerTotal}</span></h2><p>Search by name, email or phone.</p></div><div className="search-field"><span>⌕</span><input aria-label="Search customers" placeholder="Search customers…" value={customerSearch} onChange={(event) => setCustomerSearch(event.target.value)} /></div></div>
+                {pageLoading ? <LoadingState /> : customers.length > 0 ? (
+                  <div className="table-scroll"><table><thead><tr><th>Customer</th><th>Contact</th><th>Added</th><th>Notes</th></tr></thead><tbody>
+                    {customers.map((customer) => <tr key={customer.id}><td><div className="person-cell"><div className="person-avatar">{initials(customer.name)}</div><strong>{customer.name}</strong></div></td><td><div className="contact-cell">{customer.email || "—"}<small>{customer.phone || ""}</small></div></td><td>{dateLabel(customer.createdAt)}</td><td className="notes-cell">{customer.notes || "—"}</td></tr>)}
+                  </tbody></table></div>
+                ) : <EmptyState title="No customers found" text={customerSearch ? "Try another search term or add this customer." : "Add your first customer to start building your customer list."} />}
+              </section>
+            </>
+          )}
+
+          {view === "leads" && (
+            <>
+              <div className="page-heading">
+                <div><p className="eyebrow">SALES PIPELINE</p><h1>Sales leads</h1><p>Track opportunities from first contact to conversion.</p></div>
+                <button className="primary-button" onClick={() => setShowLeadForm(true)}>＋ Create lead</button>
+              </div>
+              <section className="surface-card data-card">
+                <div className="data-toolbar"><div><h2>All leads <span className="count-pill">{leadTotal}</span></h2><p>Update lead status as opportunities move forward.</p></div><select className="filter-select" value={leadStatusFilter} onChange={(event) => setLeadStatusFilter(event.target.value)}><option value="ALL">All statuses</option>{leadStatuses.map((status) => <option value={status} key={status}>{statusLabel(status)}</option>)}</select></div>
+                {pageLoading ? <LoadingState /> : leads.length > 0 ? <LeadTable leads={leads} currency={activeBusiness?.currency ?? "INR"} onStatusChange={updateLeadStatus} /> : <EmptyState title="No leads in this view" text="Create a lead or change the selected status filter." />}
+              </section>
+            </>
+          )}
+
+          {["quotations", "invoices", "payments", "reports"].includes(view) && (
+            <section className="coming-soon surface-card">
+              <div className="coming-icon">✦</div>
+              <p className="eyebrow">NEXT PRODUCT MODULE</p>
+              <h1>{navItems.find((item) => item.id === view)?.label}</h1>
+              <p>This section is planned for the next development milestone. Your workspace, customer and lead data are already connected.</p>
+              <button className="outline-button" onClick={() => setView("overview")}>Back to overview</button>
+            </section>
+          )}
+        </div>
+      </main>
+
+      {showCustomerForm && (
+        <Modal title="Add customer" onClose={() => setShowCustomerForm(false)}>
+          <form className="modal-form" onSubmit={(event) => void createCustomer(event)}>
+            <label>Customer name<input autoFocus required value={customerForm.name} onChange={(event) => setCustomerForm({ ...customerForm, name: event.target.value })} placeholder="e.g. Acme Stores" /></label>
+            <div className="form-two-columns"><label>Email address<input type="email" value={customerForm.email} onChange={(event) => setCustomerForm({ ...customerForm, email: event.target.value })} placeholder="name@company.com" /></label><label>Phone number<input value={customerForm.phone} onChange={(event) => setCustomerForm({ ...customerForm, phone: event.target.value })} placeholder="+91…" /></label></div>
+            <label>Notes<textarea rows={3} value={customerForm.notes} onChange={(event) => setCustomerForm({ ...customerForm, notes: event.target.value })} placeholder="Any useful customer details…" /></label>
+            <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowCustomerForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={creating}>{creating ? "Saving…" : "Save customer"}</button></div>
+          </form>
+        </Modal>
+      )}
+
+      {showLeadForm && (
+        <Modal title="Create sales lead" onClose={() => setShowLeadForm(false)}>
+          <form className="modal-form" onSubmit={(event) => void createLead(event)}>
+            <label>Opportunity title<input autoFocus required value={leadForm.title} onChange={(event) => setLeadForm({ ...leadForm, title: event.target.value })} placeholder="e.g. Website development project" /></label>
+            <label>Link to customer<select value={leadForm.customerId} onChange={(event) => setLeadForm({ ...leadForm, customerId: event.target.value })}><option value="">No customer selected</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
+            <div className="form-two-columns"><label>Lead source<input value={leadForm.source} onChange={(event) => setLeadForm({ ...leadForm, source: event.target.value })} placeholder="Referral, website…" /></label><label>Expected value ({activeBusiness?.currency ?? "INR"})<input type="number" min="0" step="0.01" value={leadForm.expectedValue} onChange={(event) => setLeadForm({ ...leadForm, expectedValue: event.target.value })} placeholder="0.00" /></label></div>
+            <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowLeadForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={creating}>{creating ? "Creating…" : "Create lead"}</button></div>
+          </form>
+        </Modal>
+      )}
+
+      {toast && <div className="toast-message"><span>✓</span>{toast}</div>}
+      {apiError && <div className="mobile-error-banner">{apiError}</div>}
+    </div>
+  );
+}
+
+function MetricCard({ title, value, helper, icon }: { title: string; value: string; helper: string; icon: string }) {
+  return <div className="metric-card"><div className="metric-top"><span>{title}</span><i>{icon}</i></div><strong>{value}</strong><small>{helper}</small></div>;
+}
+
+function statusLabel(status: string): string {
+  return status.charAt(0) + status.slice(1).toLowerCase().replace("_", " ");
+}
+
+function LeadTable({
+  leads,
+  currency,
+  onStatusChange,
+  compact = false,
+}: {
+  leads: Lead[];
+  currency: string;
+  onStatusChange: (id: string, status: LeadStatus) => void;
+  compact?: boolean;
+}) {
+  return <div className="table-scroll"><table><thead><tr><th>Opportunity</th><th>Customer</th><th>Expected value</th><th>Status</th><th>Created</th></tr></thead><tbody>
+    {leads.map((lead) => <tr key={lead.id}><td><strong className="lead-title">{lead.title}</strong>{lead.source && <small className="table-subtitle">{lead.source}</small>}</td><td>{lead.customer?.name ?? "—"}</td><td>{currencyLabel(lead.expectedValue, currency)}</td><td>{compact ? <span className={`status-chip status-${lead.status.toLowerCase()}`}>{statusLabel(lead.status)}</span> : <select className={`status-select status-${lead.status.toLowerCase()}`} value={lead.status} onChange={(event) => onStatusChange(lead.id, event.target.value as LeadStatus)}>{leadStatuses.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select>}</td><td>{dateLabel(lead.createdAt)}</td></tr>)}
+  </tbody></table></div>;
+}
+
+function EmptyState({ title, text }: { title: string; text: string }) {
+  return <div className="empty-state"><div className="empty-icon">⌑</div><strong>{title}</strong><p>{text}</p></div>;
+}
+
+function LoadingState() {
+  return <div className="loading-state"><div className="spinner" />Loading workspace data…</div>;
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-label={title}><div className="modal-heading"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close">×</button></div>{children}</section></div>;
 }
