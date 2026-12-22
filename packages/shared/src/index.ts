@@ -39,9 +39,9 @@ export const documentStatusSchema = z.enum(["DRAFT", "ISSUED", "VOID"]);
 
 export const documentItemSchema = z.object({
   description: z.string().trim().min(1).max(240),
-  quantity: z.number().positive().max(1000000),
-  unitPrice: z.number().nonnegative().max(1000000000),
-  taxRate: z.number().min(0).max(100).optional(),
+  quantity: z.number().positive().max(1000000).refine((value) => Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-7, "Quantity supports up to 3 decimal places."),
+  unitPrice: z.number().nonnegative().max(1000000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7, "Unit price supports up to 2 decimal places."),
+  taxRate: z.number().min(0).max(100).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7, "Tax rate supports up to 2 decimal places.").optional(),
 });
 export type DocumentItemInput = z.infer<typeof documentItemSchema>;
 
@@ -60,7 +60,7 @@ export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;
 
 export const recordPaymentSchema = z.object({
   invoiceId: z.string().uuid(),
-  amount: z.number().positive().max(1000000000),
+  amount: z.number().positive().max(1000000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-7, "Payment amount supports up to 2 decimal places."),
   method: z.string().trim().max(40).optional(),
   reference: z.string().trim().max(120).optional(),
   idempotencyKey: z.string().trim().min(8).max(120).optional(),
