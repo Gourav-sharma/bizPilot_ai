@@ -11,4 +11,5 @@ export interface AuthenticatedRequest extends Request {
   authUser?: AuthenticatedUser;
   businessId?: string;
   businessRole?: BusinessRole;
+  scopes?: string[];
 }
