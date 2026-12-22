@@ -76,7 +76,13 @@ export class CustomersService {
       return { deleted: true };
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      throw new ConflictException("This customer cannot be deleted because business records reference it.");
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        (error.code === "P2003" || error.code === "P2014")
+      ) {
+        throw new ConflictException("This customer cannot be deleted because business records reference it.");
+      }
+      throw error;
     }
   }
 }
