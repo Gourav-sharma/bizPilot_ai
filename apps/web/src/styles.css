@@ -9,3 +9,10 @@
 .payment-context{display:grid;gap:5px;border:1px solid #e9edf4;background:#fafbff;border-radius:9px;padding:12px;color:#344158;font-size:12px}
 .payment-context span{font-size:11px;color:#7d889a}
 .reports-pipeline{margin-top:18px}
+
+.demo-mode-chip{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#eef0ff;color:#596bd4;padding:7px 11px;font-size:9px;font-weight:800;letter-spacing:1px}
+.demo-banner{display:flex;align-items:center;gap:10px;margin:18px 38px 0;padding:11px 14px;border:1px solid #dfe5ff;border-radius:9px;background:#f5f6ff;color:#69758c;font-size:11px;line-height:1.45}
+.demo-banner span{font-size:9px;letter-spacing:1px;font-weight:800;color:#596bd4;white-space:nowrap}
+.modal-hint{margin:0;padding:11px 12px;background:#f5f6ff;border-radius:8px;color:#64708a;font-size:12px}
+.modal-hint strong{color:#27354f}
+@media(max-width:760px){.demo-banner{margin:12px 15px 0;align-items:flex-start;flex-direction:column;gap:4px;font-size:10px}}
