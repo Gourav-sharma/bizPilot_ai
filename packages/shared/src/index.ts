@@ -35,6 +35,8 @@ export const updateLeadSchema = z.object({
 export type UpdateLeadInput = z.infer<typeof updateLeadSchema>;
 
 
+export const documentStatusSchema = z.enum(["DRAFT", "ISSUED", "VOID"]);
+
 export const documentItemSchema = z.object({
   description: z.string().trim().min(1).max(240),
   quantity: z.number().positive().max(1000000),
