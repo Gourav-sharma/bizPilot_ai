@@ -35,7 +35,7 @@ jobs:
       - name: Build public demo preview
         run: pnpm --filter @bizpilot/web build
         env:
-          VITE_BASE_PATH: /bizPilot_ai/
+          VITE_BASE_PATH: ./
           VITE_DEMO_MODE: "1"
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
