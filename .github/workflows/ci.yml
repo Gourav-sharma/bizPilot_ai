@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   repository-check:
     runs-on: ubuntu-latest
@@ -17,5 +22,11 @@ jobs:
         run: pnpm install --no-frozen-lockfile
       - name: Generate Prisma client
         run: pnpm --filter @bizpilot/database db:generate
+        env:
+          DATABASE_URL: postgresql://bizpilot:ci_password@localhost:5432/bizpilot?schema=public
+      - name: Validate Prisma schema
+        run: pnpm --filter @bizpilot/database exec prisma validate
+        env:
+          DATABASE_URL: postgresql://bizpilot:ci_password@localhost:5432/bizpilot?schema=public
       - name: Build workspaces
         run: pnpm -r --if-present build
