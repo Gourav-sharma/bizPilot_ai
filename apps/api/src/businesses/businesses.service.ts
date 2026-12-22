@@ -5,8 +5,8 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 
 export interface CreateBusinessInput {
   name: string;
-  currency?: string;
-  timezone?: string;
+  currency?: string | undefined;
+  timezone?: string | undefined;
 }
 
 @Injectable()
