@@ -793,28 +793,43 @@ export default function App() {
           )}
 
           {view === "reports" && (
-            <>
+            <section className="reports-page">
               <div className="page-heading">
                 <div><p className="eyebrow">BUSINESS INSIGHTS</p><h1>Reports</h1><p>A quick read on customers, sales activity, invoicing and collections.</p></div>
                 <button className="outline-button" onClick={() => setRefreshCounter((value) => value + 1)}>↻ Refresh</button>
               </div>
-              {pageLoading ? <LoadingState /> : reportSummary ? <>
-                <div className="metric-grid">
-                  <MetricCard title="Customers" value={reportSummary.customers.toLocaleString()} helper="In this workspace" icon="◎" />
-                  <MetricCard title="Sales leads" value={reportSummary.leads.toLocaleString()} helper="All pipeline stages" icon="↗" />
-                  <MetricCard title="Quotations" value={reportSummary.quotations.toLocaleString()} helper="Draft and issued" icon="▤" />
-                  <MetricCard title="Issued invoices" value={reportSummary.issuedInvoices.toLocaleString()} helper="Excludes drafts and voids" icon="▧" />
-                  <MetricCard title="Invoiced value" value={currencyLabel(reportSummary.invoicedAmount, activeBusiness?.currency ?? "INR")} helper="Issued invoices" icon="₹" />
-                  <MetricCard title="Payments received" value={currencyLabel(reportSummary.paymentsReceived, activeBusiness?.currency ?? "INR")} helper="Completed ledger entries" icon="✓" />
-                  <MetricCard title="Outstanding" value={currencyLabel(reportSummary.outstandingAmount, activeBusiness?.currency ?? "INR")} helper="Unpaid invoice balance" icon="◷" />
-                  <MetricCard title="Overdue invoices" value={reportSummary.overdueInvoiceCount.toLocaleString()} helper="Past due with a balance" icon="!" />
-                </div>
-                <section className="surface-card reports-pipeline"><div className="card-heading"><div><h2>Lead distribution</h2><p>Current count by pipeline stage</p></div><button className="text-button" onClick={() => setView("leads")}>Open leads →</button></div>
-                  <div className="pipeline-list">{leadStatuses.map((status) => <div className="pipeline-row" key={status}><span>{statusLabel(status)}</span><div className="pipeline-track"><div className={`pipeline-fill status-${status.toLowerCase()}`} style={{ width: `${(reportSummary.leadStatusCounts[status] ?? 0) / Math.max(1, reportSummary.leads) * 100}%` }} /></div><strong>{reportSummary.leadStatusCounts[status] ?? 0}</strong></div>)}</div>
-                </section>
-              </> : <EmptyState title="Reports unavailable" text="Refresh the page or check your report permission." />}
-            </>
-          )}
+              {pageLoading && <LoadingState />}
+              {!pageLoading && reportSummary && (
+                <>
+                  <div className="metric-grid">
+                    <MetricCard title="Customers" value={reportSummary.customers.toLocaleString()} helper="In this workspace" icon="◎" />
+                    <MetricCard title="Sales leads" value={reportSummary.leads.toLocaleString()} helper="All pipeline stages" icon="↗" />
+                    <MetricCard title="Quotations" value={reportSummary.quotations.toLocaleString()} helper="Draft and issued" icon="▤" />
+                    <MetricCard title="Issued invoices" value={reportSummary.issuedInvoices.toLocaleString()} helper="Excludes drafts and voids" icon="▧" />
+                    <MetricCard title="Invoiced value" value={currencyLabel(reportSummary.invoicedAmount, activeBusiness?.currency ?? "INR")} helper="Issued invoices" icon="₹" />
+                    <MetricCard title="Payments received" value={currencyLabel(reportSummary.paymentsReceived, activeBusiness?.currency ?? "INR")} helper="Completed ledger entries" icon="✓" />
+                    <MetricCard title="Outstanding" value={currencyLabel(reportSummary.outstandingAmount, activeBusiness?.currency ?? "INR")} helper="Unpaid invoice balance" icon="◷" />
+                    <MetricCard title="Overdue invoices" value={reportSummary.overdueInvoiceCount.toLocaleString()} helper="Past due with a balance" icon="!" />
+                  </div>
+                  <section className="surface-card reports-pipeline">
+                    <div className="card-heading"><div><h2>Lead distribution</h2><p>Current count by pipeline stage</p></div><button className="text-button" onClick={() => setView("leads")}>Open leads →</button></div>
+                    <div className="pipeline-list">
+                      {leadStatuses.map((status) => (
+                        <div className="pipeline-row" key={status}>
+                          <span>{statusLabel(status)}</span>
+                          <div className="pipeline-track">
+                            <div className={`pipeline-fill status-${status.toLowerCase()}`} style={{ width: `${(reportSummary.leadStatusCounts[status] ?? 0) / Math.max(1, reportSummary.leads) * 100}%` }} />
+                          </div>
+                          <strong>{reportSummary.leadStatusCounts[status] ?? 0}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
+              {!pageLoading && !reportSummary && <EmptyState title="Reports unavailable" text="Refresh the page or check your report permission." />}
+            </section>
+          )} )}
         </div>
       </main>
 
