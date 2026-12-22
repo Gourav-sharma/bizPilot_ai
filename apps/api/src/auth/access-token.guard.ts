@@ -92,7 +92,7 @@ export class AccessTokenGuard implements CanActivate {
     request.authUser = { id: user.id, email: user.email, name: user.name };
     const scopeClaim = claims.scope ?? claims.scp;
     request.scopes = typeof scopeClaim === "string"
-      ? scopeClaim.split(/\\s+/).filter(Boolean)
+      ? scopeClaim.trim().split(" ").filter(Boolean)
       : Array.isArray(scopeClaim)
         ? scopeClaim.filter((scope): scope is string => typeof scope === "string")
         : [];
