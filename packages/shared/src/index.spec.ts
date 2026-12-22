@@ -4,6 +4,8 @@ import {
   createLeadSchema,
   leadStatusSchema,
   updateLeadSchema,
+  documentItemSchema,
+  recordPaymentSchema,
 } from "./index.js";
 
 describe("shared request schemas", () => {
@@ -25,5 +27,13 @@ describe("shared request schemas", () => {
 
   it("allows clearing an optional customer relationship on lead update", () => {
     expect(updateLeadSchema.safeParse({ customerId: null }).success).toBe(true);
+  });
+
+  it("rejects document unit prices with more than two decimals", () => {
+    expect(documentItemSchema.safeParse({ description: "Consulting", quantity: 1, unitPrice: 99.999 }).success).toBe(false);
+  });
+
+  it("rejects payment amounts with more than two decimals", () => {
+    expect(recordPaymentSchema.safeParse({ invoiceId: "00000000-0000-4000-8000-000000000001", amount: 25.555 }).success).toBe(false);
   });
 });
