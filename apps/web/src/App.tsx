@@ -9,6 +9,11 @@ import {
   type Lead,
   type LeadStatus,
   type Paginated,
+  type Quotation,
+  type Invoice,
+  type Payment,
+  type OutstandingInvoice,
+  type ReportSummary,
 } from "./lib/api";
 
 type View = "overview" | "customers" | "leads" | "quotations" | "invoices" | "payments" | "reports";
@@ -60,6 +65,12 @@ export default function App() {
   const [customerSearch, setCustomerSearch] = useState("");
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [outstandingInvoices, setOutstandingInvoices] = useState<OutstandingInvoice[]>([]);
+  const [totalOutstanding, setTotalOutstanding] = useState<string | number>(0);
+  const [reportSummary, setReportSummary] = useState<ReportSummary | null>(null);
   const [leadStatusFilter, setLeadStatusFilter] = useState("ALL");
   const [customerTotal, setCustomerTotal] = useState(0);
   const [leadTotal, setLeadTotal] = useState(0);
@@ -69,6 +80,12 @@ export default function App() {
   const [customerForm, setCustomerForm] = useState({ name: "", email: "", phone: "", notes: "" });
   const [showLeadForm, setShowLeadForm] = useState(false);
   const [leadForm, setLeadForm] = useState({ title: "", customerId: "", source: "", expectedValue: "" });
+  const [showQuotationForm, setShowQuotationForm] = useState(false);
+  const [quotationForm, setQuotationForm] = useState({ customerId: "", description: "", quantity: "1", unitPrice: "", taxRate: "0" });
+  const [showInvoiceForm, setShowInvoiceForm] = useState(false);
+  const [invoiceForm, setInvoiceForm] = useState({ customerId: "", dueDate: "", description: "", quantity: "1", unitPrice: "", taxRate: "0" });
+  const [paymentTarget, setPaymentTarget] = useState<OutstandingInvoice | null>(null);
+  const [paymentForm, setPaymentForm] = useState({ amount: "", method: "UPI", reference: "", idempotencyKey: "" });
   const [businessName, setBusinessName] = useState("");
   const [businessCurrency, setBusinessCurrency] = useState("INR");
   const [creating, setCreating] = useState(false);
@@ -190,6 +207,42 @@ export default function App() {
             setLeads(leadPage.items);
             setLeadTotal(leadPage.pagination.total);
           }
+        } else if (view === "quotations") {
+          const [quotationPage, customerPage] = await Promise.all([
+            apiRequest<Paginated<Quotation>>("/quotations?limit=100", accessToken!, {}, activeBusinessId),
+            apiRequest<Paginated<Customer>>("/customers?limit=100", accessToken!, {}, activeBusinessId),
+          ]);
+          if (!cancelled) {
+            setQuotations(quotationPage.items);
+            setCustomers(customerPage.items);
+          }
+        } else if (view === "invoices") {
+          const [invoicePage, customerPage] = await Promise.all([
+            apiRequest<Paginated<Invoice>>("/invoices?limit=100", accessToken!, {}, activeBusinessId),
+            apiRequest<Paginated<Customer>>("/customers?limit=100", accessToken!, {}, activeBusinessId),
+          ]);
+          if (!cancelled) {
+            setInvoices(invoicePage.items);
+            setCustomers(customerPage.items);
+          }
+        } else if (view === "payments") {
+          const [paymentPage, outstanding] = await Promise.all([
+            apiRequest<Paginated<Payment>>("/payments?limit=100", accessToken!, {}, activeBusinessId),
+            apiRequest<{ items: OutstandingInvoice[]; totalOutstanding: string | number; count: number }>(
+              "/payments/outstanding",
+              accessToken!,
+              {},
+              activeBusinessId,
+            ),
+          ]);
+          if (!cancelled) {
+            setPayments(paymentPage.items);
+            setOutstandingInvoices(outstanding.items);
+            setTotalOutstanding(outstanding.totalOutstanding);
+          }
+        } else if (view === "reports") {
+          const summary = await apiRequest<ReportSummary>("/reports/summary", accessToken!, {}, activeBusinessId);
+          if (!cancelled) setReportSummary(summary);
         }
       } catch (error) {
         if (!cancelled) setApiError(error instanceof Error ? error.message : "Unable to load business data.");
