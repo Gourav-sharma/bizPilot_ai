@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { User } from "oidc-client-ts";
+import DemoDashboard from "./DemoDashboard";
 import { oidcConfigured, oidcUserManager } from "./auth/oidc";
 import {
   apiRequest,
@@ -49,7 +50,7 @@ function currencyLabel(value: string | number | null, currency: string): string 
   }
 }
 
-export default function App() {
+function AuthenticatedDashboard() {
   const [user, setUser] = useState<User | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -942,4 +943,13 @@ function LoadingState() {
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-label={title}><div className="modal-heading"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close">×</button></div>{children}</section></div>;
+}
+
+/**
+ * Public sample-data preview. The flag is opt-in and never touches the live API.
+ * Open the dashboard with ?demo=1 to inspect all product sections.
+ */
+export default function App() {
+  const demoMode = new URLSearchParams(window.location.search).get("demo") === "1";
+  return demoMode ? <DemoDashboard /> : <AuthenticatedDashboard />;
 }
