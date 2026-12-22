@@ -1,4 +1,5 @@
 import { config as loadEnv } from "dotenv";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import {
