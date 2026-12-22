@@ -639,13 +639,13 @@ export default function App() {
               {item.section && <div className="nav-section">{item.section}</div>}
               <button className={`nav-link ${view === item.id ? "active" : ""}`} onClick={() => setView(item.id)}>
                 <span className="nav-icon">{item.icon}</span>{item.label}
-                {["quotations", "invoices", "payments", "reports"].includes(item.id) && <span className="nav-soon">Soon</span>}
+                
               </button>
             </div>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-ai"><div className="ai-spark">✦</div><strong>Ask BizPilot AI</strong><span>Use your business data in ChatGPT.</span><small>MCP connection available after server setup.</small></div>
+          <div className="sidebar-ai"><div className="ai-spark">✦</div><strong>Ask BizPilot AI</strong><span>Use your business data in ChatGPT.</span><small>Connect ChatGPT after your public MCP endpoint is deployed.</small></div>
           <div className="sidebar-user"><div className="user-avatar">{initials(displayName)}</div><div className="user-copy"><strong>{displayName}</strong><small>{email || "Signed in"}</small></div><button className="icon-button" title="Sign out" onClick={() => void signOut()}>↪</button></div>
         </div>
       </aside>
@@ -815,7 +815,6 @@ export default function App() {
               </> : <EmptyState title="Reports unavailable" text="Refresh the page or check your report permission." />}
             </>
           )}
- )}
         </div>
       </main>
 
@@ -825,6 +824,43 @@ export default function App() {
             <label>Business name<input autoFocus required value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="e.g. Sharma Traders" /></label>
             <label>Currency<select value={businessCurrency} onChange={(event) => setBusinessCurrency(event.target.value)}><option value="INR">INR · Indian Rupee</option><option value="USD">USD · US Dollar</option><option value="GBP">GBP · Pound Sterling</option><option value="AED">AED · UAE Dirham</option></select></label>
             <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowWorkspaceForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={creating}>{creating ? "Creating…" : "Create workspace"}</button></div>
+          </form>
+        </Modal>
+      )}
+
+      {showQuotationForm && (
+        <Modal title="Create quotation" onClose={() => setShowQuotationForm(false)}>
+          <form className="modal-form" onSubmit={(event) => void createQuotation(event)}>
+            <label>Customer<select required value={quotationForm.customerId} onChange={(event) => setQuotationForm({ ...quotationForm, customerId: event.target.value })}><option value="">Select a customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
+            {customers.length === 0 && <p className="form-hint">Add a customer before creating a quotation.</p>}
+            <label>Item description<input required value={quotationForm.description} onChange={(event) => setQuotationForm({ ...quotationForm, description: event.target.value })} placeholder="Product or service" /></label>
+            <div className="form-three-columns"><label>Quantity<input type="number" min="0.001" step="0.001" required value={quotationForm.quantity} onChange={(event) => setQuotationForm({ ...quotationForm, quantity: event.target.value })} /></label><label>Unit price<input type="number" min="0" step="0.01" required value={quotationForm.unitPrice} onChange={(event) => setQuotationForm({ ...quotationForm, unitPrice: event.target.value })} placeholder="0.00" /></label><label>Tax %<input type="number" min="0" max="100" step="0.01" value={quotationForm.taxRate} onChange={(event) => setQuotationForm({ ...quotationForm, taxRate: event.target.value })} /></label></div>
+            <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowQuotationForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={creating || customers.length === 0}>{creating ? "Saving…" : "Save draft"}</button></div>
+          </form>
+        </Modal>
+      )}
+
+      {showInvoiceForm && (
+        <Modal title="Create invoice" onClose={() => setShowInvoiceForm(false)}>
+          <form className="modal-form" onSubmit={(event) => void createInvoice(event)}>
+            <label>Customer<select required value={invoiceForm.customerId} onChange={(event) => setInvoiceForm({ ...invoiceForm, customerId: event.target.value })}><option value="">Select a customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
+            {customers.length === 0 && <p className="form-hint">Add a customer before creating an invoice.</p>}
+            <label>Due date<input type="date" value={invoiceForm.dueDate} onChange={(event) => setInvoiceForm({ ...invoiceForm, dueDate: event.target.value })} /></label>
+            <label>Item description<input required value={invoiceForm.description} onChange={(event) => setInvoiceForm({ ...invoiceForm, description: event.target.value })} placeholder="Product or service" /></label>
+            <div className="form-three-columns"><label>Quantity<input type="number" min="0.001" step="0.001" required value={invoiceForm.quantity} onChange={(event) => setInvoiceForm({ ...invoiceForm, quantity: event.target.value })} /></label><label>Unit price<input type="number" min="0" step="0.01" required value={invoiceForm.unitPrice} onChange={(event) => setInvoiceForm({ ...invoiceForm, unitPrice: event.target.value })} placeholder="0.00" /></label><label>Tax %<input type="number" min="0" max="100" step="0.01" value={invoiceForm.taxRate} onChange={(event) => setInvoiceForm({ ...invoiceForm, taxRate: event.target.value })} /></label></div>
+            <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setShowInvoiceForm(false)}>Cancel</button><button type="submit" className="primary-button" disabled={creating || customers.length === 0}>{creating ? "Saving…" : "Save draft"}</button></div>
+          </form>
+        </Modal>
+      )}
+
+      {paymentTarget && (
+        <Modal title={`Record payment · ${paymentTarget.number}`} onClose={() => setPaymentTarget(null)}>
+          <form className="modal-form" onSubmit={(event) => void recordPayment(event)}>
+            <div className="payment-context"><strong>{paymentTarget.customer.name}</strong><span>Outstanding balance: {currencyLabel(paymentTarget.balanceDue, activeBusiness?.currency ?? "INR")}</span></div>
+            <label>Amount received ({activeBusiness?.currency ?? "INR"})<input type="number" min="0.01" step="0.01" required max={Number(paymentTarget.balanceDue)} value={paymentForm.amount} onChange={(event) => setPaymentForm({ ...paymentForm, amount: event.target.value })} /></label>
+            <label>Payment method<select value={paymentForm.method} onChange={(event) => setPaymentForm({ ...paymentForm, method: event.target.value })}><option value="UPI">UPI</option><option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option><option value="CARD">Card</option><option value="OTHER">Other</option></select></label>
+            <label>Reference (optional)<input value={paymentForm.reference} onChange={(event) => setPaymentForm({ ...paymentForm, reference: event.target.value })} placeholder="Transaction ID or receipt reference" /></label>
+            <div className="modal-actions"><button type="button" className="outline-button" onClick={() => setPaymentTarget(null)}>Cancel</button><button type="submit" className="primary-button" disabled={creating}>{creating ? "Recording…" : "Record payment"}</button></div>
           </form>
         </Modal>
       )}
