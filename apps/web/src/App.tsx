@@ -49,6 +49,7 @@ export default function App() {
   const [sessionReady, setSessionReady] = useState(false);
   const [authError, setAuthError] = useState("");
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [businessesLoaded, setBusinessesLoaded] = useState(false);
   const [activeBusinessId, setActiveBusinessId] = useState("");
   const [view, setView] = useState<View>("overview");
   const [pageLoading, setPageLoading] = useState(false);
@@ -126,6 +127,7 @@ export default function App() {
   useEffect(() => {
     if (!accessToken) {
       setBusinesses([]);
+      setBusinessesLoaded(false);
       setActiveBusinessId("");
       return;
     }
@@ -141,6 +143,8 @@ export default function App() {
         );
       } catch (error) {
         if (!cancelled) setApiError(error instanceof Error ? error.message : "Unable to load business workspaces.");
+      } finally {
+        if (!cancelled) setBusinessesLoaded(true);
       }
     }
     void loadBusinesses();
@@ -240,6 +244,7 @@ export default function App() {
         },
       );
       setBusinesses((current) => [...current, created]);
+      setBusinessesLoaded(true);
       setActiveBusinessId(created.id);
       setBusinessName("");
       setShowWorkspaceForm(false);
@@ -372,7 +377,15 @@ export default function App() {
     );
   }
 
-  if (businesses.length === 0 && !pageLoading) {
+  if (accessToken && !businessesLoaded) {
+    return <div className="boot-screen"><div className="spinner" /><span>Loading your workspaces…</span></div>;
+  }
+
+  if (businessesLoaded && businesses.length === 0 && apiError) {
+    return <div className="onboarding-screen"><div className="brand-lockup"><div className="brand-mark">B</div><span>BizPilot <b>AI</b></span></div><div className="onboarding-card"><p className="eyebrow">WORKSPACE CONNECTION</p><h1>We couldn't load your businesses</h1><p>{apiError}</p><button className="primary-button full-button" onClick={() => { setApiError(""); setRefreshCounter((value) => value + 1); }}>Retry connection</button></div><button className="text-button onboarding-signout" onClick={() => void signOut()}>Sign out</button></div>;
+  }
+
+  if (businessesLoaded && businesses.length === 0 && !pageLoading) {
     return (
       <div className="onboarding-screen">
         <div className="brand-lockup"><div className="brand-mark">B</div><span>BizPilot <b>AI</b></span></div>
