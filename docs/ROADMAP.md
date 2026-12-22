@@ -20,11 +20,12 @@
 
 ## Phase 2 — Quotations, invoices and payments
 
-- [ ] Implement quotation and invoice services
-- [ ] Add safe per-business document numbering
-- [ ] Snapshot customer and item data when issuing documents
-- [ ] Implement payment ledger, idempotency and reversals
-- [ ] Add invoice PDF generation and reports
+- [x] Implement quotation and invoice services
+- [x] Add safe per-business document numbering
+- [x] Snapshot customer and item data on document creation
+- [x] Implement payment ledger, idempotency and balance protection
+- [x] Add business summary reports
+- [ ] Add invoice PDF generation and payment refunds/reversals
 
 ## Phase 3 — Dashboard
 
