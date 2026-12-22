@@ -106,6 +106,7 @@ model Quotation {
   customerId String @db.Uuid
   number String
   status DocumentStatus @default(DRAFT)
+  issuedAt DateTime?
   subtotal Decimal @db.Decimal(14, 2)
   taxTotal Decimal @default(0) @db.Decimal(14, 2)
   total Decimal @db.Decimal(14, 2)
