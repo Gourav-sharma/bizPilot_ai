@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import type { Customer, Invoice, Lead, LeadStatus, Payment, Quotation } from "./lib/api";
 
 type DemoView = "overview" | "customers" | "leads" | "quotations" | "invoices" | "payments" | "reports";
@@ -57,7 +57,7 @@ function Metric({ title, value, helper, icon }: { title: string; value: string; 
 function Empty({ title, description }: { title: string; description: string }) {
   return <div className="empty-state"><div className="empty-icon">⌑</div><strong>{title}</strong><p>{description}</p></div>;
 }
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-label={title}><div className="modal-heading"><h2>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close">×</button></div>{children}</section></div>;
 }
 
