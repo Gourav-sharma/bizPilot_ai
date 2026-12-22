@@ -63,7 +63,7 @@ export class LeadsService {
 
   async update(businessId: string, id: string, input: UpdateLeadInput) {
     await this.assertCustomerBelongsToBusiness(businessId, input.customerId);
-    const data: Prisma.LeadUpdateManyMutationInput = {};
+    const data: Prisma.LeadUncheckedUpdateManyInput = {};
     if (input.title !== undefined) data.title = input.title;
     if (input.customerId !== undefined) data.customerId = input.customerId;
     if (input.source !== undefined) data.source = input.source;
