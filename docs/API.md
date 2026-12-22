@@ -4,7 +4,7 @@ Base URL: `http://localhost:4000/v1`
 
 ## Authentication
 
-Protected routes require an OAuth/OIDC bearer access token from the configured issuer. The API validates the JWT signature against the configured JWKS, issuer, audience and expiry. It requires a verified email and stable subject claim, and records the issuer/subject mapping to an internal user.
+Protected routes require an OAuth/OIDC bearer access token from the configured issuer. The API audience must match the canonical MCP resource URL used by ChatGPT. The API validates the JWT signature against the configured JWKS, issuer, audience and expiry. It requires a verified email and stable subject claim, and records the issuer/subject mapping to an internal user.
 
 Every protected operation also checks the token's `scope` or `scp` claim. The active business is resolved from the authenticated user's membership. When the user belongs to more than one business, pass the selected business ID in `X-Business-Id`; the server validates membership before using it.
 
