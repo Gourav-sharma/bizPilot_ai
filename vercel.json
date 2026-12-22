@@ -1,0 +1,9 @@
+{
+  "buildCommand": "pnpm --filter @bizpilot/web build",
+  "installCommand": "pnpm install --no-frozen-lockfile",
+  "outputDirectory": "apps/web/dist",
+  "framework": "vite",
+  "env": {
+    "VITE_DEMO_MODE": "1"
+  }
+}
